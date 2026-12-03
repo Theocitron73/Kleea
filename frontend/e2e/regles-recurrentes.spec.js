@@ -60,7 +60,7 @@ test('une prévision répétée chaque mois devient une règle qu’on peut mett
   await expect(page.getByText('le 18 de chaque mois, jusqu’à').locator('visible=true')).toBeVisible();
   await page.screenshot({ path: 'test-results/regles-formulaire.png' });
   await page.getByRole('button', { name: /^Ajouter/ }).locator('visible=true').first().click();
-  expect(page.serveur.envois[0]).toMatchObject({ methode: 'POST', corps: { type: 'prevision', nom: 'Loyer', montant: -850, jour: 18, debut: '2026-11-01', fin: null } });
+  await expect.poll(() => page.serveur.envois[0]).toMatchObject({ methode: 'POST', corps: { type: 'prevision', nom: 'Loyer', montant: -850, jour: 18, debut: '2026-11-01', fin: null } });
 
   await expect(ongletRecurrentes).toContainText('1');
   await ongletRecurrentes.click();
