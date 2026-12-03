@@ -35,7 +35,6 @@ export default function JournalSecuriteCard() {
         <ul className="divide-y divide-white/5">
           {affiches.map((e, i) => (
             <li key={`${e.cree_le}-${i}`} className="py-2 flex items-start gap-3">
-              <span aria-hidden="true" className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${e.echec ? 'bg-rose-400' : 'bg-emerald-400/70'}`} />
               <div className="flex-1 min-w-0">
                 <p className={`text-[12px] font-bold ${e.echec ? 'text-rose-300' : 'text-white/85'}`}>
                   {e.libelle}{e.detail ? <span className="font-semibold text-white/55"> · {e.detail}</span> : null}

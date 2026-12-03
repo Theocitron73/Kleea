@@ -282,7 +282,6 @@ export default function SplitTransactionModal({
           }}
         >
           <div className="flex items-center gap-2">
-            <span className={`w-2.5 h-2.5 rounded-full ${estEquilibre ? 'bg-emerald-400' : 'bg-rose-400 animate-ping'}`} />
             <div className="flex flex-col">
               <span className={`text-[10px] font-black uppercase tracking-wider ${estEquilibre ? 'text-emerald-300' : 'text-rose-300'}`}>
                 {estEquilibre ? "✓ Équilibre parfait" : resteAVentiler > 0 ? "Sous-alloué" : "Trop alloué"}

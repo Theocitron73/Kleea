@@ -11,7 +11,6 @@ function IndicateurSynchroAuto({  }) {
         <div className="flex flex-col text-left">
           <span className="text-[10px] font-black uppercase tracking-wider text-secondary-300 flex items-center gap-1.5 leading-none">
             <span>Synchronisation automatique</span>
-            <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping" />
           </span>
           <span className="text-[8px] font-bold text-white/50 uppercase tracking-widest leading-none mt-1">
             Actualisation des comptes et Transactions...

@@ -532,7 +532,6 @@ export default function TricountManager({ userId }) {
             {/* --- COLONNE 1 : GESTION DU GROUPE (MEMBRES) --- */}
             <div className={`${mobileSection === 'membres' ? 'block' : 'hidden'} lg:block xl:col-span-1 space-y-4 sm:space-y-6`}>
               <div className="flex items-center gap-2 px-1">
-                <div className="h-2 w-2 bg-[var(--primary)] rounded-full" />
                 <h4 className="text-[10px] font-black text-[var(--text-main)]/60 uppercase tracking-[0.25em]">Membres du Groupe</h4>
               </div>
 
@@ -641,7 +640,6 @@ export default function TricountManager({ userId }) {
             {/* --- COLONNE 2 : NOUVELLE DÉPENSE --- */}
             <div className={`${mobileSection === 'ajouter' ? 'block' : 'hidden'} lg:block xl:col-span-1 space-y-4 sm:space-y-6`}>
               <div className="flex items-center gap-2 px-1">
-                <div className="h-2 w-2 bg-emerald-500 rounded-full animate-pulse" />
                 <h4 className="text-[10px] font-black text-[var(--text-main)]/60 uppercase tracking-[0.25em]">Nouvelle dépense</h4>
               </div>
               
@@ -804,7 +802,6 @@ export default function TricountManager({ userId }) {
             {/* --- COLONNE 3 : BILAN DES REMBOURSEMENTS --- */}
             <div className={`${mobileSection === 'bilan' ? 'flex' : 'hidden'} lg:flex lg:col-span-2 flex-col lg:h-[calc(90vh-180px)] menu-gauche:lg:h-[calc(90vh-96px)]! space-y-4 sm:space-y-6`}>
               <div className="flex items-center gap-2 px-1 shrink-0">
-                <div className="h-2 w-2 bg-[var(--primary)] rounded-full animate-pulse" />
                 <h4 className="text-[10px] font-black text-[var(--text-main)]/60 uppercase tracking-[0.25em]">
                   Bilan des remboursements
                 </h4>

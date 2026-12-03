@@ -658,7 +658,6 @@ export default function ComptesView({
                           return (
                             <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
                               <div className="flex items-center gap-2 truncate pr-2">
-                                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_8px_#34d399]" />
                                 <div className="flex flex-col truncate">
                                   <span className="text-[9.5px] sm:text-[10px] font-black text-emerald-300 uppercase truncate">
                                     {c.powens_name}
@@ -683,7 +682,6 @@ export default function ComptesView({
                           return (
                             <div className="flex items-center justify-between p-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20">
                               <div className="flex items-center gap-2 truncate pr-2">
-                                <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0 shadow-[0_0_8px_var(--primary)]" />
                                 <div className="flex flex-col truncate">
                                   <span className="text-[9px] sm:text-[9.5px] font-mono font-bold text-secondary-200 truncate uppercase">
                                     {c.powens_name}
