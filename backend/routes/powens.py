@@ -233,8 +233,10 @@ def get_powens_transactions(user_token: str):
         logger.error(f"Erreur Powens {res.status_code} à la lecture des transactions")
         raise Exception(f"Erreur API Powens ({res.status_code}): {res.text}")
 
+    # Les opérations à venir (« coming ») n'ont pas encore leur libellé définitif : catégorisées tel quel,
+    # elles le seraient mal. On ne les voit qu'une fois passées, avec leur vrai libellé.
     data = res.json()
-    return data.get("transactions", [])
+    return [tx for tx in data.get("transactions", []) if not tx.get("coming")]
 
 
 @router.get("/import-powens")

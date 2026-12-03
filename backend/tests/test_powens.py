@@ -232,5 +232,28 @@ class JetonChiffre(Base):
             self.assertIsNone(aide.dechiffrer_jeton(None))
 
 
+class OperationsAVenir(Base):
+    def test_les_operations_a_venir_sont_ignorees(self):
+        from routes.powens import get_powens_transactions
+        self.get.return_value = reponse_http(200, {"transactions": [
+            {"id": 1, "wording": "CB CARREFOUR", "value": -42.0, "coming": False},
+            {"id": 2, "wording": "PRLV EN ATTENTE", "value": -9.99, "coming": True},
+            {"id": 3, "wording": "VIR SALAIRE", "value": 2500.0},
+        ]})
+        self.assertEqual([tx["id"] for tx in get_powens_transactions("jeton-theo")], [1, 3])
+
+    def test_l_import_ne_propose_pas_les_operations_a_venir(self):
+        with self.engine.begin() as conn:
+            conn.execute(text("CREATE TABLE categories (nom TEXT, utilisateur TEXT)"))
+        self.get.return_value = reponse_http(200, {"transactions": [
+            {"id": 1, "id_account": 7, "wording": "CB CARREFOUR", "value": -42.0, "date": "2026-12-01", "coming": False},
+            {"id": 2, "id_account": 7, "wording": "PRLV EN ATTENTE", "value": -9.99, "date": "2026-12-05", "coming": True},
+        ]})
+        with mock.patch("routes.powens.get_mots_cles_rules", return_value=[]),                 mock.patch("routes.powens.fetch_memoire_data", return_value=[]):
+            reponse = self.client.get("/import-powens", params={"account_id": "7", "compte_nom": "CCP"}, headers=self.theo)
+        self.assertEqual(reponse.status_code, 200, reponse.text)
+        self.assertEqual([t["nom"] for t in reponse.json()], ["CB CARREFOUR"])
+
+
 if __name__ == "__main__":
     unittest.main()
