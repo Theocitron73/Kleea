@@ -39,7 +39,7 @@ async function ouvrir(page) {
     return route.fulfill({ status: 200, headers: ENTETES, contentType: 'application/json', body: JSON.stringify(trouve ? trouve[1] : []) });
   });
   await page.clock.setFixedTime(new Date('2026-11-18T10:00:00+01:00'));
-  await ouvrirSession(page);
+  await ouvrirSession(page, { horloge: false });
   await page.goto('/');
   await page.getByRole('button', { name: 'Épargne & Projets', exact: true }).locator('visible=true').first().click({ timeout: 30_000 });
   await page.getByRole('button', { name: /Projets/ }).filter({ hasText: /^Projets/ }).locator('visible=true').first().click();

@@ -39,7 +39,7 @@ async function ouvrir(page) {
     return json(trouve ? trouve[1] : []);
   });
   await page.clock.setFixedTime(new Date('2026-11-18T10:00:00+01:00'));
-  await ouvrirSession(page);
+  await ouvrirSession(page, { horloge: false });
   await page.goto('/');
   return erreurs;
 }

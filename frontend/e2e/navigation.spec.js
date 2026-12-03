@@ -28,7 +28,7 @@ async function photographier(page, nom) {
 
 async function demarrer(page) {
   await page.clock.setFixedTime(new Date('2026-11-05T10:00:00+01:00'));
-  await ouvrirSession(page);
+  await ouvrirSession(page, { horloge: false });
   const appels = await brancherApi(page);
   await page.goto('/');
   await expect(page.locator('body')).toContainText('Analytique', { timeout: 30_000 });

@@ -50,7 +50,7 @@ async function ouvrir(page, { disponible = true, suivie = true, sessionUneFois =
     return json([]);
   });
   await page.clock.setFixedTime(new Date('2026-11-06T10:00:00+01:00'));
-  await ouvrirSession(page);
+  await ouvrirSession(page, { horloge: false });
   // ouvrirSession repose la session à chaque chargement : après une purge, la page bouclerait.
   if (sessionUneFois) {
     await page.addInitScript(() => {

@@ -1,6 +1,6 @@
 // Bouton « Annuler » après une suppression ou un import, avec une API simulée.
 import { test, expect } from '@playwright/test';
-import { brancherApi, ouvrirSession } from './api-simulee.js';
+import { DATE_DES_TESTS, brancherApi, ouvrirSession } from './api-simulee.js';
 
 const ENTETES = { 'access-control-allow-origin': 'http://127.0.0.1:5199', 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS' };
 
@@ -13,8 +13,8 @@ async function ouvrirGerer(page) {
     suppressions.push(requete.postDataJSON());
     return route.fulfill({ status: 200, headers: ENTETES, contentType: 'application/json', body: JSON.stringify({ status: 'success', deleted_count: 1 }) });
   });
-  await ouvrirSession(page);
-  await page.clock.install();
+  await ouvrirSession(page, { horloge: false });
+  await page.clock.install({ time: DATE_DES_TESTS });
   await page.goto('/');
   await page.getByRole('button', { name: 'Gérer' }).locator('visible=true').first().click({ timeout: 30_000 });
   return suppressions;

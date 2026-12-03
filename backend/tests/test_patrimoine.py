@@ -260,7 +260,14 @@ class Routes(unittest.TestCase):
         historique = self.appel("GET", "/api/patrimoine", params={"annee": date.today().year})["historique"]
         self.assertEqual(len(historique), date.today().month)
         self.assertTrue(all(p["biens"] == 245000 for p in historique))
-        self.assertTrue(all(a["dettes"] > b["dettes"] for a, b in zip(historique, historique[1:])))
+        # Une échéance par mois, le 5 : la dette baisse à chaque mois terminé. Le mois en cours s'arrête au jour
+        # même, et n'a pas encore baissé si l'échéance n'est pas passée (avant le 5).
+        termines = historique[:-1]
+        self.assertTrue(all(a["dettes"] > b["dettes"] for a, b in zip(termines, termines[1:])))
+        if len(historique) > 1:
+            self.assertLessEqual(historique[-1]["dettes"], historique[-2]["dettes"])
+            if date.today().day >= 5:
+                self.assertLess(historique[-1]["dettes"], historique[-2]["dettes"])
 
     def test_credits_de_la_banque(self):
         comptes = [

@@ -146,7 +146,7 @@ async function demarrer(page) {
     return route.fulfill({ status: 200, headers: ENTETES, contentType: 'application/json', body: JSON.stringify(trouve ? trouve[1] : requete.method() === 'GET' ? [] : { status: 'success' }) });
   });
   await page.clock.setFixedTime(new Date('2026-11-18T10:00:00+01:00'));
-  await ouvrirSession(page);
+  await ouvrirSession(page, { horloge: false });
   await page.addInitScript(() => localStorage.setItem('powens_connecte', 'true'));
   await page.goto('/');
   await expect(page.getByRole('button', { name: /^Alertes :/ }).locator('visible=true').first()).toBeVisible({ timeout: 30_000 });
