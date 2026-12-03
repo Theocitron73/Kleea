@@ -60,7 +60,30 @@ test('un compte qui l’a activée passe par le code reçu avant d’être conne
   await expect(champ).toBeHidden({ timeout: 30_000 });
   // Connecté, sans que le jeton soit rangé dans le navigateur : il reste dans le cookie HttpOnly de l'API.
   expect(await page.evaluate(() => [localStorage.getItem('user'), localStorage.getItem('token')])).toEqual([UTILISATEUR, null]);
-  expect(recus[1]).toEqual({ jeton: 'etape', code: '123456' });
+  expect(recus[1]).toEqual({ jeton: 'etape', code: '123456', faire_confiance: false });
+});
+
+test('cocher « Faire confiance à cet appareil » le demande au serveur avec le code', async ({ page }) => {
+  const recus = [];
+  await brancherApi(page);
+  await simuler(page, {
+    '/login': () => [200, { double_auth_requise: true, methode: 'application', jeton_double_auth: 'etape', email_masque: null }],
+    '/login/double-auth': (corps) => {
+      recus.push(corps);
+      return [200, { access_token: 'session', user: UTILISATEUR, role: 'user' }];
+    },
+  });
+  await saisirMotDePasse(page);
+  const champ = page.getByLabel('Code de vérification');
+  await expect(champ).toBeVisible({ timeout: 30_000 });
+  const confiance = page.getByRole('checkbox', { name: /Faire confiance à cet appareil/ });
+  await expect(confiance).not.toBeChecked();
+  await confiance.check();
+  await page.screenshot({ path: 'test-results/double-auth-confiance.png' });
+  await champ.fill('123456');
+  await page.getByRole('button', { name: 'Vérifier' }).click();
+  await expect(champ).toBeHidden({ timeout: 30_000 });
+  expect(recus).toEqual([{ jeton: 'etape', code: '123456', faire_confiance: true }]);
 });
 
 test('un compte sans double authentification se connecte comme avant', async ({ page }) => {
@@ -179,4 +202,24 @@ test('sans la migration, la carte reste cachée', async ({ page }) => {
   await ouvrirProfil(page, { '/api/double-auth': () => [200, { disponible: false, active: false }] });
   await expect(page.getByRole('region', { name: 'Appareils connectés' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('region', { name: 'Double authentification' })).toHaveCount(0);
+});
+
+test('le profil compte les appareils de confiance et peut les oublier', async ({ page }) => {
+  let appareils = 2;
+  let oublis = 0;
+  await ouvrirProfil(page, {
+    '/api/double-auth': () => [200, { disponible: true, active: true, methode: 'application', appareils_confiance: appareils }],
+    '/api/double-auth/oublier-appareils': () => {
+      oublis += 1;
+      appareils = 0;
+      return [200, { status: 'success', oublies: 2 }];
+    },
+  });
+  const carte = page.getByRole('region', { name: 'Double authentification' });
+  await expect(carte.getByText('2 appareils de confiance')).toBeVisible({ timeout: 30_000 });
+  await carte.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/double-auth-appareils.png' });
+  await carte.getByRole('button', { name: 'Oublier ces appareils' }).click();
+  await expect.poll(() => oublis).toBe(1);
+  await expect(carte.getByText('appareils de confiance')).toHaveCount(0);
 });

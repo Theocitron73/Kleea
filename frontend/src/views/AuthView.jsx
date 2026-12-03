@@ -24,6 +24,7 @@ export default function AuthView({ onLoginSuccess, modeInitial = 'login', onReto
   const [jetonDoubleAuth, setJetonDoubleAuth] = useState(null);
   const [codeDoubleAuth, setCodeDoubleAuth] = useState('');
   const [emailDoubleAuth, setEmailDoubleAuth] = useState('');
+  const [faireConfiance, setFaireConfiance] = useState(false);
 
   // Retour ici après une déconnexion à distance : on dit pourquoi.
   useEffect(() => {
@@ -46,7 +47,7 @@ export default function AuthView({ onLoginSuccess, modeInitial = 'login', onReto
   const validerCode = async (e) => {
     e.preventDefault();
     try {
-      const res = await api.post('/login/double-auth', { jeton: jetonDoubleAuth, code: codeDoubleAuth });
+      const res = await api.post('/login/double-auth', { jeton: jetonDoubleAuth, code: codeDoubleAuth, faire_confiance: faireConfiance });
       terminerConnexion(res.data);
     } catch (err) {
       setCodeDoubleAuth('');
@@ -213,9 +214,21 @@ export default function AuthView({ onLoginSuccess, modeInitial = 'login', onReto
           required
         />
       </Champ>
+      <label className="flex items-start gap-3 cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={faireConfiance}
+          onChange={(e) => setFaireConfiance(e.target.checked)}
+          className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--primary)] cursor-pointer"
+        />
+        <span className="text-[14px] leading-snug">
+          <span className="block font-medium text-[var(--text-main)]">Faire confiance à cet appareil</span>
+          <span className="block text-[13px] text-[var(--text-main)]/60">Le code ne sera plus demandé ici pendant 30 jours. Le mot de passe, si. À éviter sur un ordinateur partagé.</span>
+        </span>
+      </label>
       <button type="submit" className={PRINCIPAL}>Vérifier</button>
       <div className="flex flex-wrap justify-between gap-3 text-[14px]">
-        <button type="button" onClick={() => { setJetonDoubleAuth(null); setCodeDoubleAuth(''); }} className={LIEN_DISCRET}>Retour à la connexion</button>
+        <button type="button" onClick={() => { setJetonDoubleAuth(null); setCodeDoubleAuth(''); setFaireConfiance(false); }} className={LIEN_DISCRET}>Retour à la connexion</button>
         {emailDoubleAuth && <button type="button" onClick={renvoyerCode} className={LIEN}>Renvoyer un code</button>}
       </div>
     </form>

@@ -57,7 +57,7 @@ export default function DoubleAuthCard() {
 
   const activer = envoyer(async () => {
     await api.post('/api/double-auth/activer', { code });
-    setEtat({ disponible: true, active: true, methode: application ? 'application' : 'email' });
+    setEtat({ disponible: true, active: true, methode: application ? 'application' : 'email', appareils_confiance: 0 });
     toast.success('Double authentification activée.');
     repos();
   });
@@ -69,7 +69,14 @@ export default function DoubleAuthCard() {
     repos();
   });
 
+  const oublierAppareils = envoyer(async () => {
+    await api.post('/api/double-auth/oublier-appareils');
+    setEtat((avant) => ({ ...avant, appareils_confiance: 0 }));
+    toast.success('Appareils oubliés : le code sera de nouveau demandé à la prochaine connexion.');
+  });
+
   if (!etat?.disponible) return null;
+  const appareils = etat.appareils_confiance || 0;
 
   const champMotDePasse = (
     <>
@@ -114,6 +121,15 @@ export default function DoubleAuthCard() {
           </button>
         )}
       </div>
+
+      {etat.active && etape === 'repos' && appareils > 0 && (
+        <form onSubmit={oublierAppareils} className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5">
+          <p className="text-[11px] font-semibold text-white/65 leading-relaxed">
+            {appareils === 1 ? '1 appareil de confiance' : `${appareils} appareils de confiance`} : le code n’y est pas demandé pendant 30 jours.
+          </p>
+          <button type="submit" className={`${SECONDAIRE} shrink-0`} disabled={occupe}>Oublier ces appareils</button>
+        </form>
+      )}
 
       {etape === 'motdepasse' && (
         <form onSubmit={preparer} className="space-y-2">

@@ -25,6 +25,7 @@ import totp  # noqa: E402
 from aide import partout  # noqa: E402
 import main  # noqa: E402
 from routes import double_auth as da  # noqa: E402
+from appareils_confiance import COOKIE_APPAREIL  # noqa: E402
 
 MOT_DE_PASSE = "motdepasse1"
 ETAT = "/api/double-auth"
@@ -66,6 +67,12 @@ class Base(unittest.TestCase):
                         utilisateur TEXT PRIMARY KEY, active BOOLEAN NOT NULL DEFAULT 0, created_at TIMESTAMP,
                         code_empreinte TEXT, code_expire_le TIMESTAMP, essais INTEGER NOT NULL DEFAULT 0,
                         methode TEXT NOT NULL DEFAULT 'email', secret TEXT, derniere_etape INTEGER
+                    )
+                """))
+                conn.execute(text("""
+                    CREATE TABLE appareils_confiance (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT, utilisateur TEXT NOT NULL, empreinte TEXT NOT NULL UNIQUE,
+                        appareil TEXT, cree_le TIMESTAMP, expire_le TIMESTAMP NOT NULL, utilise_le TIMESTAMP
                     )
                 """))
         patcher = partout("engine", self.moteur)
@@ -287,7 +294,7 @@ class Application(Base):
     def test_activation_sans_e_mail_et_secret_chiffre(self):
         secret = self.activer_application()
         self.assertEqual(self.envois, [])
-        self.assertEqual(self.client.get(ETAT, headers=self.entetes).json(), {"disponible": True, "active": True, "methode": "application"})
+        self.assertEqual(self.client.get(ETAT, headers=self.entetes).json(), {"disponible": True, "active": True, "methode": "application", "appareils_confiance": 0})
         with self.moteur.connect() as conn:
             stocke = conn.execute(text("SELECT secret FROM double_auth WHERE utilisateur = 'theo'")).scalar()
         self.assertEqual(aide.dechiffrer_jeton(stocke), secret)
@@ -338,6 +345,138 @@ class Totp(unittest.TestCase):
     def test_un_code_deja_accepte_est_refuse(self):
         etape = 1234567890 // 30
         self.assertIsNone(totp.verifier(self.SECRET, totp.code(self.SECRET, etape), etape, maintenant=1234567890))
+
+
+class AppareilDeConfiance(Base):
+    """Après un bon code, « faire confiance à cet appareil » évite le code pendant 30 jours, sur ce navigateur seulement."""
+
+    def code_valide(self, faire_confiance):
+        self.activer()
+        self.envois.clear()
+        etape = self.premiere_etape()
+        reponse = self.client.post(SECOND, json={"jeton": etape["jeton_double_auth"], "code": self.envois[-1][1], "faire_confiance": faire_confiance})
+        self.assertEqual(reponse.status_code, 200, reponse.text)
+        return reponse
+
+    def jeton_appareil(self, reponse):
+        return reponse.cookies.get(COOKIE_APPAREIL)
+
+    def connexion_avec(self, jeton, nom="Theo"):
+        self.client.cookies.clear()
+        if jeton:
+            self.client.cookies.set(COOKIE_APPAREIL, jeton)
+        reponse = self.client.post("/login", json={"nom": nom, "password": MOT_DE_PASSE})
+        self.client.cookies.clear()
+        return reponse
+
+    def test_sans_la_case_rien_n_est_retenu(self):
+        reponse = self.code_valide(False)
+        self.assertIsNone(self.jeton_appareil(reponse))
+        self.assertTrue(self.connexion_avec(None).json()["double_auth_requise"])
+
+    def test_avec_la_case_le_code_n_est_plus_demande(self):
+        jeton = self.jeton_appareil(self.code_valide(True))
+        self.assertTrue(jeton)
+        self.envois.clear()
+        donnees = self.connexion_avec(jeton).json()
+        self.assertIn("access_token", donnees)
+        self.assertNotIn("double_auth_requise", donnees)
+        self.assertEqual(self.envois, [])
+        self.assertEqual(self.client.get(SONDE, headers={"Authorization": f"Bearer {donnees['access_token']}"}).status_code, 200)
+
+    def test_le_cookie_est_protege_et_dure_30_jours(self):
+        entete = self.code_valide(True).headers["set-cookie"]
+        morceau = next(m for m in entete.split(", kleea") if COOKIE_APPAREIL in m or m.startswith("_appareil"))
+        self.assertIn("HttpOnly", morceau)
+        self.assertIn("Secure", morceau)
+        self.assertIn(f"Max-Age={30 * 86400}", morceau)
+
+    def test_le_mot_de_passe_reste_exige(self):
+        jeton = self.jeton_appareil(self.code_valide(True))
+        self.client.cookies.set(COOKIE_APPAREIL, jeton)
+        self.assertEqual(self.client.post("/login", json={"nom": "Theo", "password": "faux"}).status_code, 401)
+
+    def test_seule_l_empreinte_est_stockee(self):
+        jeton = self.jeton_appareil(self.code_valide(True))
+        with self.moteur.connect() as conn:
+            stocke = conn.execute(text("SELECT empreinte FROM appareils_confiance")).scalar()
+        self.assertNotEqual(stocke, jeton)
+        self.assertNotIn(jeton, stocke)
+
+    def test_le_jeton_d_un_compte_ne_sert_pas_pour_un_autre(self):
+        jeton = self.jeton_appareil(self.code_valide(True))
+        entetes_aude = self.connexion("aude")
+        self.client.post(PREPARER, json={"password": MOT_DE_PASSE}, headers=entetes_aude)
+        self.client.post(ACTIVER, json={"code": self.envois[-1][1]}, headers=entetes_aude)
+        self.assertTrue(self.connexion_avec(jeton, "aude").json()["double_auth_requise"])
+
+    def test_un_faux_jeton_ne_dispense_de_rien(self):
+        self.code_valide(True)
+        self.assertTrue(self.connexion_avec("invente-de-toutes-pieces").json()["double_auth_requise"])
+
+    def test_au_bout_de_30_jours_le_code_revient(self):
+        jeton = self.jeton_appareil(self.code_valide(True))
+        with self.moteur.begin() as conn:
+            conn.execute(text("UPDATE appareils_confiance SET expire_le = :x"), {"x": datetime.now(timezone.utc) - timedelta(minutes=1)})
+        self.assertTrue(self.connexion_avec(jeton).json()["double_auth_requise"])
+        with self.moteur.connect() as conn:
+            self.assertEqual(conn.execute(text("SELECT COUNT(*) FROM appareils_confiance")).scalar(), 0)
+
+    def test_l_etat_compte_les_appareils_et_on_peut_les_oublier(self):
+        jeton = self.jeton_appareil(self.code_valide(True))
+        self.assertEqual(self.client.get(ETAT, headers=self.entetes).json()["appareils_confiance"], 1)
+        self.assertEqual(self.client.post("/api/double-auth/oublier-appareils").status_code, 401)
+        reponse = self.client.post("/api/double-auth/oublier-appareils", headers=self.entetes)
+        self.assertEqual(reponse.json(), {"status": "success", "oublies": 1})
+        self.assertEqual(self.client.get(ETAT, headers=self.entetes).json()["appareils_confiance"], 0)
+        self.assertTrue(self.connexion_avec(jeton).json()["double_auth_requise"])
+
+    def test_desactiver_la_double_auth_oublie_les_appareils(self):
+        jeton = self.jeton_appareil(self.code_valide(True))
+        self.assertEqual(self.client.post(DESACTIVER, json={"password": MOT_DE_PASSE}, headers=self.entetes).status_code, 200)
+        self.activer()
+        self.assertTrue(self.connexion_avec(jeton).json()["double_auth_requise"])
+
+    def test_changer_de_mot_de_passe_oublie_les_appareils(self):
+        jeton = self.jeton_appareil(self.code_valide(True))
+        reponse = self.client.put("/profile/theo/password", json={"current_password": MOT_DE_PASSE, "new_password": MOT_DE_PASSE}, headers=self.entetes)
+        self.assertEqual(reponse.status_code, 200, reponse.text)
+        self.assertTrue(self.connexion_avec(jeton).json()["double_auth_requise"])
+
+    def test_au_dela_de_dix_appareils_les_plus_anciens_sont_oublies(self):
+        # Dix appareils déjà gardés, du plus ancien au plus récent ; le onzième fait partir le premier.
+        avant = datetime.now(timezone.utc) - timedelta(days=5)
+        with self.moteur.begin() as conn:
+            for i in range(10):
+                conn.execute(
+                    text("INSERT INTO appareils_confiance (utilisateur, empreinte, cree_le, expire_le) VALUES ('theo', :e, :c, :x)"),
+                    {"e": f"ancien-{i}", "c": avant + timedelta(hours=i), "x": avant + timedelta(days=30)},
+                )
+        jeton = self.jeton_appareil(self.code_valide(True))
+        with self.moteur.connect() as conn:
+            restants = [r[0] for r in conn.execute(text("SELECT empreinte FROM appareils_confiance"))]
+        self.assertEqual(len(restants), 10)
+        self.assertNotIn("ancien-0", restants)
+        self.assertIn("ancien-1", restants)
+        self.assertIn("access_token", self.connexion_avec(jeton).json())
+
+
+class SansTableAppareils(Base):
+    """Avant la migration, la case ne casse rien : le code reste simplement demandé."""
+
+    def setUp(self):
+        super().setUp()
+        with self.moteur.begin() as conn:
+            conn.execute(text("DROP TABLE appareils_confiance"))
+
+    def test_la_connexion_marche_et_rien_n_est_retenu(self):
+        self.activer()
+        self.envois.clear()
+        etape = self.premiere_etape()
+        reponse = self.client.post(SECOND, json={"jeton": etape["jeton_double_auth"], "code": self.envois[-1][1], "faire_confiance": True})
+        self.assertEqual(reponse.status_code, 200, reponse.text)
+        self.assertIsNone(reponse.cookies.get(COOKIE_APPAREIL))
+        self.assertEqual(self.client.get(ETAT, headers=self.entetes).json()["appareils_confiance"], 0)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import OperationalError, ProgrammingError
 
 import totp
+from appareils_confiance import effacer_cookie_appareil, nombre_appareils, oublier_appareils, retenir_appareil
 from alertes_email import prevenir_si_nouvel_appareil
 from chiffrement import chiffrer_jeton, dechiffrer_jeton
 from journal_securite import noter_evenement
@@ -36,6 +37,7 @@ class Jeton(BaseModel):
 
 class Connexion(Jeton):
     code: str = Field(min_length=1, max_length=32)
+    faire_confiance: bool = False  # Ce navigateur se passera du code pendant 30 jours.
 
 
 class MotDePasse(BaseModel):
@@ -212,7 +214,9 @@ def connexion_double_auth(corps: Connexion, request: Request, response: Response
 
     role = compte[1] or "user"
     prevenir_si_nouvel_appareil(compte[0], request.headers.get("user-agent"))
-    noter_evenement(compte[0], "connexion", request, "Avec la double authentification")
+    retenu = corps.faire_confiance and retenir_appareil(cle, request, response)
+    noter_evenement(compte[0], "connexion", request,
+                    "Avec la double authentification, appareil gardé en confiance 30 jours" if retenu else "Avec la double authentification")
     jeton = jeton_de_session({"sub": compte[0], "role": role}, request.headers.get("user-agent"))
     poser_cookie_session(response, jeton)
     # shortcut: le jeton reste aussi dans la réponse pour les applications déjà en cache sur les téléphones ; à retirer après quelques semaines.
@@ -246,7 +250,20 @@ def etat_double_auth(current_user: str = Depends(get_current_user)):
             return {"disponible": False, "active": False}
         raise
     actif = bool(ligne and ligne["active"])
-    return {"disponible": True, "active": actif, "methode": (ligne["methode"] or "email") if actif else None}
+    etat = {"disponible": True, "active": actif, "methode": (ligne["methode"] or "email") if actif else None}
+    if actif:
+        etat["appareils_confiance"] = nombre_appareils(current_user)
+    return etat
+
+
+@router.post("/api/double-auth/oublier-appareils")
+def oublier_les_appareils(request: Request, response: Response, current_user: str = Depends(get_current_user)):
+    """Tous les appareils de confiance, celui-ci compris, redemanderont un code à la prochaine connexion."""
+    oublies = oublier_appareils(current_user)
+    effacer_cookie_appareil(response)
+    if oublies:
+        noter_evenement(current_user, "appareils_oublies", request, f"{oublies} appareil{'s' if oublies > 1 else ''}")
+    return {"status": "success", "oublies": oublies}
 
 
 # Mot de passe et codes refusés répondent 400 et non 401 : pour le frontend, 401 veut dire « session terminée ».
@@ -296,11 +313,14 @@ def activer(corps: Code, request: Request, current_user: str = Depends(get_curre
 
 
 @router.post("/api/double-auth/desactiver")
-def desactiver(corps: MotDePasse, request: Request, current_user: str = Depends(get_current_user)):
+def desactiver(corps: MotDePasse, request: Request, response: Response, current_user: str = Depends(get_current_user)):
     limiter(current_user)
     if not mot_de_passe_valide(current_user, corps.password):
         refuser(request, 400, "Mot de passe incorrect.")
     with engine.begin() as conn:
         conn.execute(text("DELETE FROM double_auth WHERE utilisateur = :u"), {"u": current_user})
+    # Réactivée plus tard, la double authentification ne doit pas retrouver d'anciennes confiances.
+    oublier_appareils(current_user)
+    effacer_cookie_appareil(response)
     noter_evenement(current_user, "double_auth_desactivee", request)
     return {"status": "success"}

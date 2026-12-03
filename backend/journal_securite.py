@@ -23,6 +23,7 @@ EVENEMENTS = {
     "mot_de_passe_change": "Mot de passe changé",
     "double_auth_activee": "Double authentification activée",
     "double_auth_desactivee": "Double authentification désactivée",
+    "appareils_oublies": "Appareils de confiance oubliés",
     "session_deconnectee": "Appareil déconnecté",
     "partage_invitation": "Invitation au compte commun envoyée",
     "partage_accepte": "Compte commun accepté",
