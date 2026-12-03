@@ -254,7 +254,6 @@ function ImportPowensModal({
               {/* Indicateur visuel des dates */}
               {modeDate === 'smart' && (
                 <p className="text-[8px] text-emerald-400/80 font-bold uppercase tracking-wider px-1 pt-0.5 flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                   Du {formatDateApercu(dateDebut)} au {formatDateApercu(dateFin)}
                 </p>
               )}

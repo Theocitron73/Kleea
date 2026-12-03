@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from base import couper_sessions, engine, get_current_user, hash_password, jeton_de_session, poser_cookie_session, session_actuelle, verify_password
 from routes.partage import arreter_tous_les_partages
 from routes.double_auth import emettre_code, jeton_etape_connexion, methode_double_auth
+from appareils_confiance import appareil_reconnu, oublier_appareils
 from routes.powens import revoquer_acces_powens
 from securite import HONEYPOT_USERNAMES, ban_ip, check_and_record_failed_attempt, check_is_rate_limited, get_client_ip
 from suppression_compte import purger_compte
@@ -106,7 +107,8 @@ def login(req: LoginRequest, request: Request, response: Response):
             raise HTTPException(status_code=401, detail=f"Mot de passe incorrect. Il vous reste {remaining} tentative{pluriel} avant suspension.")
 
     methode = methode_double_auth(db_username)
-    if methode:
+    confiance = bool(methode) and appareil_reconnu(db_username.lower().strip(), request)
+    if methode and not confiance:
         return {
             "status": "double_auth", "double_auth_requise": True, "methode": methode,
             "jeton_double_auth": jeton_etape_connexion(db_username),
@@ -116,7 +118,7 @@ def login(req: LoginRequest, request: Request, response: Response):
     # Création du Token JWT en intégrant le rôle dans le payload
     role_final = db_role if db_role else "user"
     prevenir_si_nouvel_appareil(db_username, request.headers.get("user-agent"))
-    noter_evenement(db_username, "connexion", request)
+    noter_evenement(db_username, "connexion", request, "Appareil de confiance, sans code de double authentification" if confiance else None)
     token = jeton_de_session({"sub": db_username, "role": role_final}, request.headers.get("user-agent"))
     poser_cookie_session(response, token)
     # shortcut: le jeton reste aussi dans la réponse pour les applications déjà en cache sur les téléphones ; à retirer après quelques semaines.
@@ -267,8 +269,9 @@ async def reset_password_confirm(req: NewPasswordRequest, request: Request):
 
         if compte is None:
             raise HTTPException(status_code=400, detail="Lien invalide ou expiré")
-    # Mot de passe oublié : toutes les sessions tombent, celles d'un intrus comprises.
+    # Mot de passe oublié : toutes les sessions tombent, celles d'un intrus comprises, et plus aucun appareil n'évite le code.
     couper_les_sessions(compte)
+    oublier_appareils(compte.lower().strip())
     noter_evenement(compte, "mot_de_passe_change", request, "Par le lien reçu par e-mail")
     prevenir_mot_de_passe_change(compte)
 
@@ -316,6 +319,8 @@ def update_password(username: str, req: UpdatePasswordRequest, request: Request,
         conn.commit()
 
     revoquees = couper_les_sessions(current_user, actuelle)
+    # Un appareil gardé en confiance avec l'ancien mot de passe redemandera le code.
+    oublier_appareils(current_user)
     detail = f"Depuis le profil, {revoquees} autre{'s' if revoquees > 1 else ''} appareil{'s' if revoquees > 1 else ''} déconnecté{'s' if revoquees > 1 else ''}" if revoquees else "Depuis le profil"
     noter_evenement(current_user, "mot_de_passe_change", request, detail)
     prevenir_mot_de_passe_change(current_user)

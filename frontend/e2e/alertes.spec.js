@@ -54,7 +54,7 @@ async function ouvrir(page, { importMode = 'auto', connexions = [], sansBudget =
     return json(trouve ? trouve[1] : []);
   });
   await page.clock.setFixedTime(new Date('2026-11-06T10:00:00+01:00'));
-  await ouvrirSession(page);
+  await ouvrirSession(page, { horloge: false });
   await page.addInitScript(() => localStorage.setItem('powens_connecte', 'true'));
   await page.goto('/');
   return erreurs;

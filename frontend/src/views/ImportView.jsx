@@ -332,12 +332,10 @@ export default function ImportView({
                                           </span>
                                         ) : isDesynced ? (
                                           <span className="px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[7px] font-black uppercase tracking-wider animate-pulse shrink-0 flex items-center gap-1">
-                                            <span className="w-1 h-1 rounded-full bg-rose-400 animate-ping" />
                                             Nouvelles Transactions
                                           </span>
                                         ) : (
                                           <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[7px] font-black uppercase tracking-wider shrink-0 flex items-center gap-1">
-                                            <span className="w-1 h-1 rounded-full bg-emerald-400" />
                                             Synchronisé
                                           </span>
                                         )}
@@ -438,13 +436,6 @@ export default function ImportView({
                         : 'bg-white/[0.01] backdrop-blur-[var(--glass-blur)] border-white/10 hover:bg-[var(--glass-bg)] hover:border-[var(--primary)]/40'}
                   `}
                 >
-                  {hasPendingSync && !isExecutingNow && (
-                    <span className="absolute top-3 right-3 flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 shadow-lg" />
-                    </span>
-                  )}
-
                   <div className={`p-3 rounded-xl transition-all duration-500 shrink-0 ${
                     isExecutingNow 
                       ? 'bg-[var(--primary)] text-black animate-spin' 
@@ -503,7 +494,6 @@ export default function ImportView({
                         </span>
                       ) : (
                         <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[8px] font-bold uppercase tracking-wider flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                           <span className="whitespace-nowrap">À jour</span>
                         </span>
                       )}
@@ -696,12 +686,10 @@ export default function ImportView({
                                       className="px-2 py-0.5 rounded-md text-[7.5px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-300 border border-rose-500/30 shrink-0 flex items-center gap-1 shadow-sm"
                                       title={t.matchedWith ? `Correspond en BDD à : "${t.matchedWith}"` : "Déjà enregistré en base"}
                                     >
-                                      <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
                                       Déjà importé (Ignoré)
                                     </span>
                                   ) : (
                                     <span className="px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0 flex items-center gap-1">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                                       Nouveau
                                     </span>
                                   )}

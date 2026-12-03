@@ -211,6 +211,7 @@ TABLES_ECARTEES = {
     "tricount_historique": "journal de sécurité des liens partagés, propre à ce compte et non restaurable",
     "sessions_connexion": "état de connexion des appareils, propre à ce serveur",
     "double_auth": "réglage de sécurité : se réactive après la restauration, pour vérifier l'adresse e-mail",
+    "appareils_confiance": "secret propre à chaque navigateur : la confiance se redonne en saisissant un code",
     "partages": "partage entre deux comptes Kleea : il se recrée par une invitation",
     "partages_comptes": "comptes d'un partage, liés à ce partage",
     "partages_journal": "journal d'un partage, propre aux deux comptes",

@@ -17,7 +17,7 @@ const RESUME = {
 
 async function ouvrirProfil(page, serveur) {
   await page.clock.setFixedTime(new Date('2026-11-06T10:00:00+01:00'));
-  await ouvrirSession(page);
+  await ouvrirSession(page, { horloge: false });
   await brancherApi(page);
   await page.route('http://api.kleea.test/api/sauvegarde/**', (route) => {
     const requete = route.request();

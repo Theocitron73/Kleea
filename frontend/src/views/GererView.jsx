@@ -411,7 +411,6 @@ export default function GererView(props) {
                   <div className="grid grid-cols-2 gap-2">
                     <div className="p-3 bg-[var(--glass-bg)] rounded-2xl border border-white/5">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <div className="w-1 h-1 rounded-full bg-emerald-500" />
                         <span className="text-[8px] font-bold text-[var(--text-main)]/30 uppercase">Entrées</span>
                       </div>
                       <p className="text-[14px] font-mono font-black text-emerald-400 truncate">
@@ -421,7 +420,6 @@ export default function GererView(props) {
 
                     <div className="p-3 bg-[var(--glass-bg)] rounded-2xl border border-white/5">
                       <div className="flex items-center gap-1.5 mb-1">
-                        <div className="w-1 h-1 rounded-full bg-rose-500" />
                         <span className="text-[8px] font-bold text-[var(--text-main)]/30 uppercase">Sorties</span>
                       </div>
                       <p className="text-[14px] font-mono font-black text-rose-400 truncate">
@@ -616,7 +614,6 @@ export default function GererView(props) {
               <div className="px-4 py-3 shrink-0 border-b border-white/5 bg-white/[0.02] flex items-center justify-between">
                 <div className="flex items-center">
                   <div className="flex items-center gap-2 border-r border-white/10 pr-6 mr-6">
-                    <div className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] animate-pulse" />
                     <span className="text-[9px] font-black uppercase tracking-[0.2em] text-[var(--text-main)]/30">Vue active</span>
                   </div>
 

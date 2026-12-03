@@ -12,6 +12,7 @@ TABLES_DU_COMPTE = {
     "journal_securite": "utilisateur",
     "allocations": "utilisateur",
     "annonces_logement": "utilisateur",
+    "appareils_confiance": "utilisateur",
     "biens": "utilisateur",
     "budgets": "utilisateur",
     "categories": "utilisateur",

@@ -213,7 +213,6 @@ export const VariationsView = ({ statsCategories = [], prevMonthLabel }) => {
                 </span>
               </div>
 
-              {isCritique && <span className="absolute top-1 right-1 w-1 h-1 rounded-full bg-rose-500 animate-ping" />}
             </div>
           );
         })}
@@ -1554,7 +1553,6 @@ export default function DashboardView(props) {
                   <span className="text-[9px] text-white/50 uppercase font-black tracking-tighter italic">
                     {filters.profil}
                   </span>
-                  <div className="flex h-1.5 w-1.5 rounded-full bg-white/80 shadow-[0_0_5px_color-mix(in_srgb,var(--text-main)_50%,transparent)]" />
                 </div>
                 <p className="text-[10px] text-white/90 font-black truncate">
                   {moisListe.find(m => m.v === filters.mois)?.l} {filters.annee}

@@ -588,9 +588,6 @@ export default function ProfileTab({
                             : 'bg-emerald-500/[0.04] border-emerald-500/15 text-emerald-400'
                       }`}>
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className={`w-2 h-2 rounded-full shrink-0 ${
-                            needsAction ? 'bg-rose-400 animate-ping' : isWarning ? 'bg-amber-400' : 'bg-emerald-400'
-                          }`} />
                           
                           <div className="flex flex-col min-w-0 leading-tight">
                             <span className="text-[10px] font-black uppercase tracking-wider truncate">

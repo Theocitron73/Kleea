@@ -60,8 +60,16 @@ export async function brancherApi(page) {
   return appels;
 }
 
-/** Ouvre la session du compte de test avant le chargement de la page. */
-export async function ouvrirSession(page) {
+// Les données simulées sont datées de novembre 2026 : le navigateur se croit à cette date, quel que soit le jour réel.
+export const DATE_DES_TESTS = new Date('2026-11-26T10:00:00+01:00');
+
+/**
+ * Ouvre la session du compte de test avant le chargement de la page, et règle l'horloge du navigateur
+ * sur DATE_DES_TESTS. Un test peut refiger une autre date, ou passer `{ horloge: false }` pour installer la sienne.
+ */
+export async function ouvrirSession(page, { horloge = true } = {}) {
+  // Le temps part de cette date puis s'écoule : la molette et les minuteries, qui mesurent des écarts, restent normales.
+  if (horloge) await page.clock.setSystemTime(DATE_DES_TESTS);
   await page.addInitScript((utilisateur) => {
     localStorage.setItem('user', utilisateur);
     localStorage.setItem(`onboarding_done_${utilisateur}`, 'true');
