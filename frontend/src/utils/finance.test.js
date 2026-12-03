@@ -7,6 +7,7 @@ import { calculerJaugesBudget } from './calculsAnalyse.js';
 import {
   budgetSurTousLesComptes,
   depenseDuBudget,
+  etatBudget,
   montantDepense,
   anneeTransaction,
   appliquerMouvement,
@@ -228,4 +229,13 @@ test('la dépense d’un budget respecte la catégorie, le mois, l’année et l
   assert.equal(depenseDuBudget(budget, undefined), 0);
   assert.equal(budgetSurTousLesComptes(' Tous '), true);
   assert.equal(budgetSurTousLesComptes('CCP'), false);
+});
+
+test('etatBudget : reste, part consommée et niveau, orange dès 80 %', () => {
+  assert.deepEqual(etatBudget(13, 400), { pourcentage: 3, reste: 387, niveau: 'ok' });
+  assert.deepEqual(etatBudget(800, 900), { pourcentage: 89, reste: 100, niveau: 'attention' });
+  assert.deepEqual(etatBudget(900, 900), { pourcentage: 100, reste: 0, niveau: 'attention' });
+  assert.deepEqual(etatBudget(120, 100), { pourcentage: 120, reste: -20, niveau: 'depasse' });
+  assert.deepEqual(etatBudget(0, 0), { pourcentage: 0, reste: 0, niveau: 'ok' });
+  assert.deepEqual(etatBudget(5, '0'), { pourcentage: 100, reste: -5, niveau: 'depasse' });
 });

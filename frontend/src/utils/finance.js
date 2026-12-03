@@ -199,6 +199,25 @@ export function depenseDuBudget({ nom, compte, mois, annee }, transactions) {
   }, 0);
 }
 
+/** Au-delà de cette part du budget, il passe en « attention ». */
+export const SEUIL_ATTENTION_BUDGET = 0.8;
+
+/**
+ * Où en est un budget : la part consommée (non plafonnée), ce qu'il reste (négatif si dépassé)
+ * et un niveau, « ok », « attention » (à partir de 80 %) ou « depasse ».
+ */
+export function etatBudget(depense, somme) {
+  const plafond = nombre(somme);
+  const depenseNette = Math.max(0, nombre(depense));
+  const part = plafond > 0 ? depenseNette / plafond : (depenseNette > 0 ? Infinity : 0);
+  const niveau = depenseNette > plafond ? 'depasse' : part >= SEUIL_ATTENTION_BUDGET ? 'attention' : 'ok';
+  return {
+    pourcentage: Number.isFinite(part) ? Math.round(part * 100) : 100,
+    reste: arrondi(plafond - depenseNette),
+    niveau,
+  };
+}
+
 export function totauxRevenusDepenses(transactions) {
   let revenus = 0;
   let depenses = 0;

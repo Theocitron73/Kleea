@@ -123,8 +123,8 @@ test('la fenêtre de suivi compte un budget sur tous les comptes, sans les rembo
   await ouvrir(page);
   await expect(cloche(page)).toHaveAccessibleName(/en cours/, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Gérer' }).locator('visible=true').first().click();
-  await page.getByRole('button', { name: /Suivi Budgets/ }).locator('visible=true').first().click();
-  await expect(page.getByText('120€/100€').locator('visible=true').first()).toBeVisible();
+  await page.getByRole('button', { name: /Suivi des budgets/ }).locator('visible=true').first().click();
+  await expect(page.getByText('120 € / 100 €', { exact: true }).locator('visible=true').first()).toBeVisible();
 });
 
 test('la liste mobile des budgets compte un budget sur tous les comptes, sans les remboursements', async ({ page }) => {
@@ -134,7 +134,7 @@ test('la liste mobile des budgets compte un budget sur tous les comptes, sans le
   // Sur mobile, les boutons de la navigation n'ont qu'une icône : Gérer est le troisième.
   await page.locator('div.md\\:hidden.fixed.bottom-0 button').nth(2).click();
   await page.getByRole('button', { name: /^Budgets \(/ }).locator('visible=true').first().click();
-  await expect(page.getByText('120€/100€').locator('visible=true').first()).toBeVisible();
+  await expect(page.getByText('120 € / 100 €', { exact: true }).locator('visible=true').first()).toBeVisible();
   await page.screenshot({ path: 'test-results/budgets-mobile.png' });
 });
 
