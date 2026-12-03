@@ -309,7 +309,7 @@ export const CHAPITRES = [
         etapes: [
           "Dans « Objectifs Budget », choisissez le compte, le mois et la catégorie.",
           "Indiquez le montant limite, puis choisissez « Ce mois » ou « Chaque mois ».",
-          "Cliquez sur « Fixer le budget ». Suivez votre consommation dans « Suivi Budgets » et sur le Dashboard.",
+          "Cliquez sur « Fixer le budget ». Suivez votre consommation dans « Suivi des budgets » et sur le Dashboard.",
         ],
         points: [
           { l: 'Ce mois', d: "Le budget ne vaut que pour le mois choisi." },
@@ -519,7 +519,7 @@ export const CHAPITRES = [
         points: [
           { l: 'Opérations', d: "Elle les voit, les classe, les divise, en ajoute ou en supprime. Les opérations restent rangées chez le propriétaire : vous travaillez sur les mêmes lignes." },
           { l: 'Prévisions', d: "Elle voit et modifie les prévisions des comptes partagés, et peut y relier les opérations dans Gérer." },
-          { l: 'Objectifs budgétaires', d: "Les objectifs des comptes partagés s'affichent dans « Suivi Budgets ». Elle peut en ajouter, les modifier ou les supprimer." },
+          { l: 'Objectifs budgétaires', d: "Les objectifs des comptes partagés s'affichent dans « Suivi des budgets ». Elle peut en ajouter, les modifier ou les supprimer." },
         ],
         attention: "Un objectif répété chaque mois, créé par la personne invitée, reste pour l'instant chez elle et n'est pas partagé.",
       },

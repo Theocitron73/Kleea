@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import DatePicker from 'react-datepicker';
-import { createPortal } from 'react-dom';
 import { SketchPicker } from 'react-color';
 import { 
   Filter, User, Search, Calendar, Calendar1, Database, List, Brain, X, 
@@ -18,7 +17,9 @@ import { ChoixRepetition } from '../components/ReglesRecurrentes';
 import { Repeat } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../axios';
-import { depenseDuBudget } from '../utils/finance';
+import Fenetre from '../components/Fenetre';
+import SuiviBudgets from '../components/SuiviBudgets';
+import GestionCategories from '../components/GestionCategories';
 
 // Normalisation des mois sans accents
 
@@ -38,7 +39,7 @@ export default function GererView(props) {
     formBudget, setFormBudget, handleAddBudget, showBudgetDetails,
     setShowBudgetDetails, selectedBudgetYear, setSelectedBudgetYear,
     optionsAnnees = [], listeMoisDisponibles = [], selectedBudgetMonth,
-    setSelectedBudgetMonth, editingBudget, setEditingBudget,
+    setSelectedBudgetMonth, setEditingBudget,
     handleUpdateBudget, confirmDelete2, CustomSelect,
     toutesLesTransactions = [], userManagedGroups = [],
     setUserManagedGroups, handleAssignGroup, handleDeleteGroup
@@ -50,10 +51,6 @@ export default function GererView(props) {
 
   // --- ÉTATS GESTION DES CATÉGORIES ---
   const [showListPopover, setShowListPopover] = useState(false);
-  const [categorySearch, setCategorySearch] = useState('');
-  const [selectedGroupFilter, setSelectedGroupFilter] = useState('all');
-  const [newGroupName, setNewGroupName] = useState('');
-  const [showAddGroupInput, setShowAddGroupInput] = useState(false);
 
   // Sélecteur d'icône & couleur (Création)
   const [selectedIconName, setSelectedIconName] = useState('Tag');
@@ -88,15 +85,13 @@ export default function GererView(props) {
     }
   };
 
-  const handleAddNewGroupInternal = () => {
-    const clean = newGroupName.trim();
-    if (clean && !userManagedGroups.some(g => g.toLowerCase() === clean.toLowerCase())) {
-      if (setUserManagedGroups) setUserManagedGroups(prev => [...prev, clean]);
-      setSelectedGroupFilter(clean);
-      setNewGroupName('');
-      setShowAddGroupInput(false);
-    }
-  };
+  // Échap ferme la fenêtre de l'icône et de la couleur, sans fermer celle des catégories en dessous.
+  useEffect(() => {
+    if (!editingCat) return undefined;
+    const touche = (e) => { if (e.key === 'Escape') setEditingCat(null); };
+    window.addEventListener('keydown', touche);
+    return () => window.removeEventListener('keydown', touche);
+  }, [editingCat]);
 
   const handleCreateCategoryAction = (inputElementId) => {
     const input = document.getElementById(inputElementId);
@@ -123,6 +118,15 @@ export default function GererView(props) {
       toast.error("Erreur lors de la modification.");
     }
     setEditingTransaction(null);
+  };
+
+  // Le suivi des budgets, dans la fenêtre du bureau comme dans la liste mobile.
+  const propsSuiviBudgets = {
+    budgets, transactions: toutesLesTransactions, CustomSelect,
+    annee: selectedBudgetYear || new Date().getFullYear(), optionsAnnees, onChoisirAnnee: setSelectedBudgetYear,
+    mois: selectedBudgetMonth, moisDisponibles: listeMoisDisponibles, onChoisirMois: setSelectedBudgetMonth,
+    categories: toutesLesCategories.filter((c) => !masquees.includes(c)),
+    onModifier: handleUpdateBudget, onSupprimer: confirmDelete2,
   };
 
   const comptesDisponiblesMobile = (comptes || []).filter(c => 
@@ -341,8 +345,8 @@ export default function GererView(props) {
                       <Activity size={14} className="text-[var(--secondary)]" />
                     </div>
                     <div className="text-left">
-                      <p className="text-[10px] font-black text-[var(--text-main)] uppercase tracking-widest">Suivi Budgets</p>
-                      <p className="text-[9px] text-[var(--text-main)]/40 font-bold uppercase">{budgets.length} objectifs au total</p>
+                      <p className="text-[10px] font-black text-[var(--text-main)] uppercase tracking-widest">Suivi des budgets</p>
+                      <p className="text-[9px] text-[var(--text-main)]/40 font-bold uppercase">{budgets.length} objectif{budgets.length > 1 ? 's' : ''} au total</p>
                     </div>
                   </div>
                   <ChevronRight size={14} className="text-[var(--text-main)]/20 group-hover:translate-x-0.5 transition-transform" />
@@ -1153,45 +1157,10 @@ export default function GererView(props) {
               </div>
             </div>
 
-            {/* Liste des budgets mobile */}
-            <div className="space-y-2.5">
-              {budgets.map((b) => {
-                const depenseReelle = depenseDuBudget({ ...b, annee: b.Annee || b.annee }, toutesLesTransactions);
-
-                const pourcentage = Math.min((depenseReelle / b.somme) * 100, 100);
-                const estDepasse = depenseReelle > b.somme;
-
-                return (
-                  <div key={b.id || `${b.nom}-${b.mois}`} className="p-3 bg-[var(--glass-bg)] border border-white/5 rounded-2xl">
-                    <div className="flex items-start justify-between mb-1.5">
-                      <div className="flex items-center gap-2">
-                        <CategoryIcon name={b.nom} size={15} />
-                        <div>
-                          <p className="text-xs font-black text-white flex items-center gap-1.5">
-                            {getCleanCategoryName(b.nom)}
-                            {b.regle_id && <Repeat size={11} className="text-[var(--secondary)]/80" aria-label="Chaque mois" />}
-                          </p>
-                          <span className="text-[8px] uppercase font-bold text-white/30 tracking-tight">
-                            {b.compte} • {b.mois}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <span className={`text-xs font-mono font-black ${estDepasse ? 'text-rose-400' : 'text-emerald-400'}`}>
-                          {depenseReelle.toFixed(0)}€<span className="text-white/20 mx-0.5">/</span>{b.somme}€
-                        </span>
-                      </div>
-                    </div>
-                    
-                    <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden mt-1">
-                      <div 
-                        className={`h-full transition-all duration-500 ${estDepasse ? 'bg-rose-500' : 'bg-[var(--primary)]'}`}
-                        style={{ width: `${pourcentage}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+            {/* Suivi des budgets mobile : le même que la fenêtre du bureau */}
+            <div className="bg-[var(--glass-bg)] border border-white/10 p-4 rounded-2xl flex flex-col">
+              <h3 className="text-sm font-semibold text-[var(--text-main)] mb-3">Suivi des budgets</h3>
+              <SuiviBudgets {...propsSuiviBudgets} />
             </div>
           </div>
         )}
@@ -1202,491 +1171,42 @@ export default function GererView(props) {
           3. MODALES PARTAGÉES (EXÉCUTÉES UNE SEULE FOIS, FONCTIONNENT PC & MOBILE)
           ========================================================================= */}
 
-      {/* MODALE GÉRER MES CATÉGORIES (PORTAL) */}
-      {showListPopover && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4">
-          <div 
-            className="absolute inset-0 bg-black/80 backdrop-blur-[var(--glass-blur)] transition-opacity animate-in fade-in duration-200"
-            onClick={() => { setShowListPopover(false); setCategorySearch(''); setSelectedGroupFilter('all'); }} 
-          />
-
-          <div className="relative w-full max-w-4xl bg-[var(--surface)] border border-white/10 rounded-3xl shadow-2xl p-5 sm:p-6 z-[10000] flex flex-col h-[720px] max-h-[90vh] min-h-[500px] animate-in fade-in zoom-in-95 duration-200 overflow-hidden">
-            <div className="flex items-center justify-between pb-3 border-b border-white/5 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-[var(--secondary)]/10 rounded-xl border border-[var(--secondary)]/20 text-[var(--secondary)]">
-                  <Settings2 size={18} />
-                </div>
-                <div>
-                  <h3 className="text-xs font-black uppercase text-white tracking-widest leading-none">Gestion des catégories</h3>
-                  <p className="text-[9px] text-white/30 font-bold uppercase tracking-wider mt-1">Rangement par groupe, icônes & visibilité</p>
-                </div>
-              </div>
-              <button 
-                type="button"
-                onClick={() => { setShowListPopover(false); setCategorySearch(''); setSelectedGroupFilter('all'); }} 
-                className="p-1.5 rounded-xl text-white/40 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="my-3 flex items-center gap-2 shrink-0">
-              <div className="relative flex-1 flex items-center bg-black/40 rounded-xl border border-white/10 px-3 py-2 focus-within:border-[var(--primary)]/50 transition-colors">
-                <Search size={14} className="text-white/30 shrink-0" />
-                <input
-                  type="text"
-                  value={categorySearch}
-                  onChange={(e) => setCategorySearch(e.target.value)}
-                  placeholder="Rechercher une catégorie..."
-                  className="bg-transparent border-none outline-none text-xs font-bold text-white placeholder:text-white/20 w-full pl-2.5 pr-6"
-                />
-                {categorySearch && (
-                  <button type="button" onClick={() => setCategorySearch('')} className="text-white/30 hover:text-white cursor-pointer">
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-
-              {!showAddGroupInput ? (
-                <button
-                  type="button"
-                  onClick={() => setShowAddGroupInput(true)}
-                  className="px-3.5 py-2 rounded-xl bg-secondary-500/10 hover:bg-secondary-500/20 border border-secondary-500/30 text-secondary-300 text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
-                >
-                  <Plus size={13} strokeWidth={3} />
-                  <span className="hidden sm:inline">Nouveau Groupe</span>
-                </button>
-              ) : (
-                <div className="flex items-center gap-1 bg-black/50 border border-indigo-500/40 p-1 rounded-xl shrink-0 animate-in zoom-in-95">
-                  <input
-                    type="text"
-                    autoFocus
-                    placeholder="Nom du groupe..."
-                    value={newGroupName}
-                    onChange={(e) => setNewGroupName(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleAddNewGroupInternal()}
-                    className="bg-transparent text-xs text-white px-2 py-1 outline-none w-28 sm:w-32 font-bold placeholder:text-white/20"
-                  />
-                  <button type="button" onClick={handleAddNewGroupInternal} className="px-2 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[9px] font-black uppercase cursor-pointer">OK</button>
-                  <button type="button" onClick={() => { setShowAddGroupInput(false); setNewGroupName(''); }} className="p-1 text-white/40 hover:text-white cursor-pointer"><X size={12} /></button>
-                </div>
-              )}
-            </div>
-
-            {/* Bandeau des groupes */}
-            {(() => {
-              const allGroupsFromCats = toutesLesCategories.map(c => getCategoryGroup(c));
-              const combined = [...new Set([...userManagedGroups, ...allGroupsFromCats, 'Général'])].filter(Boolean);
-              const groupsOptions = combined.map(g => ({ v: g, l: g }));
-
-              return (
-                <>
-                  <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-2.5 mb-2.5 shrink-0 select-none border-b border-white/[0.04]">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedGroupFilter('all')}
-                      className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 border cursor-pointer ${
-                        selectedGroupFilter === 'all'
-                          ? 'bg-white text-slate-950 border-white shadow-md'
-                          : 'bg-black/30 border-white/5 text-white/40 hover:text-white hover:bg-white/5'
-                      }`}
-                    >
-                      <Layers size={11} className={selectedGroupFilter === 'all' ? 'text-slate-950' : 'opacity-50'} />
-                      <span>Tous</span>
-                      <span className="text-[8px] font-mono opacity-60">({toutesLesCategories.length})</span>
-                    </button>
-
-                    {combined.map(grp => {
-                      const isActive = selectedGroupFilter === grp;
-                      const count = toutesLesCategories.filter(c => getCategoryGroup(c) === grp).length;
-                      const isGeneral = grp.toLowerCase() === 'général' || grp.toLowerCase() === 'general';
-
-                      return (
-                        <div
-                          key={grp}
-                          className={`rounded-xl transition-all flex items-center border shrink-0 ${
-                            isActive
-                              ? 'bg-indigo-600 text-white border-indigo-500 shadow-md'
-                              : 'bg-black/30 border-white/5 text-white/50 hover:text-white hover:bg-white/5'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setSelectedGroupFilter(grp)}
-                            className="pl-3 pr-2 py-1.5 text-[9px] font-black uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Layers size={11} className={isActive ? 'text-white' : 'text-secondary-400'} />
-                            <span>{grp}</span>
-                            <span className={`text-[8px] px-1.5 py-0.2 rounded-sm font-mono ${isActive ? 'bg-indigo-800 text-white' : 'bg-white/10 text-white/40'}`}>
-                              {count}
-                            </span>
-                          </button>
-
-                          {!isGeneral && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteGroup(grp);
-                              }}
-                              className={`pr-2 pl-1 py-1.5 text-white/30 hover:text-rose-400 transition-colors cursor-pointer opacity-50 hover:opacity-100 ${isActive ? 'hover:text-rose-200' : ''}`}
-                              title={`Supprimer le groupe "${grp}"`}
-                            >
-                              <X size={11} />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Cartes des catégories */}
-                  <div className="flex-1 overflow-y-auto pr-1.5 custom-scrollbar space-y-4 min-h-0">
-                    {(() => {
-                      const matchingCats = toutesLesCategories.filter(cat => {
-                        const matchSearch = !categorySearch.trim() || getCleanCategoryName(cat).toLowerCase().includes(categorySearch.toLowerCase().trim());
-                        const currentGrp = getCategoryGroup(cat);
-                        const matchGroup = selectedGroupFilter === 'all' || currentGrp === selectedGroupFilter;
-                        return matchSearch && matchGroup;
-                      });
-
-                      if (matchingCats.length === 0) {
-                        return (
-                          <div className="py-20 text-center text-white/20 text-xs font-bold uppercase">
-                            Aucune catégorie trouvée
-                          </div>
-                        );
-                      }
-
-                      const renderCatItem = (cat) => {
-                        const estMasquee = masquees.includes(cat);
-                        const estPerso = categoriesPerso.includes(cat);
-                        const currentGroup = getCategoryGroup(cat);
-
-                        return (
-                          <div 
-                            key={cat}
-                            className={`group flex flex-col justify-between p-3 rounded-2xl border transition-all relative hover:z-20 focus-within:z-30 ${
-                              estMasquee 
-                                ? 'bg-black/30 border-white/[0.03] opacity-35' 
-                                : 'bg-white/[0.02] border-white/5 hover:bg-white/[0.04] hover:border-white/10'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2.5 min-w-0 pr-1 flex-1">
-                                <CategoryIcon name={cat} size={14} className="shrink-0" />
-                                <span className={`text-xs font-bold truncate ${estMasquee ? 'text-white/30 line-through' : 'text-white/90 group-hover:text-white'}`}>
-                                  {getCleanCategoryName(cat)}
-                                </span>
-                                {estPerso && (
-                                  <span className="text-[7px] bg-[var(--secondary)]/10 text-[var(--secondary)] px-1.5 py-0.2 rounded-sm font-black uppercase tracking-wider border border-[var(--secondary)]/20 shrink-0">
-                                    Perso
-                                  </span>
-                                )}
-                              </div>
-
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button 
-                                  type="button"
-                                  onClick={() => {
-                                    const info = getCategoryIconInfo(cat);
-                                    setEditingCat({
-                                      nom: cat,
-                                      icone: info.iconName || 'Tag',
-                                      couleur: info.hex || '#818cf8',
-                                      groupe: currentGroup
-                                    });
-                                  }}
-                                  className="p-1.5 rounded-lg text-white/40 hover:text-secondary-400 hover:bg-white/5 transition-colors cursor-pointer"
-                                  title="Modifier l'icône et la couleur"
-                                >
-                                  <Edit2 size={12} />
-                                </button>
-                                <button 
-                                  type="button"
-                                  onClick={() => toggleVisibility(cat)}
-                                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                                    estMasquee ? 'text-rose-400 hover:text-rose-300 hover:bg-rose-500/10' : 'text-white/40 hover:text-emerald-400 hover:bg-white/5'
-                                  }`}
-                                  title={estMasquee ? "Afficher" : "Masquer"}
-                                >
-                                  {estMasquee ? <EyeOff size={12} /> : <Eye size={12} />}
-                                </button>
-                                {estPerso && (
-                                  <button 
-                                    type="button"
-                                    onClick={() => removeCategory(cat)} 
-                                    className="p-1.5 rounded-lg text-white/30 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                                    title="Supprimer la catégorie"
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="pt-2 mt-2 border-t border-white/5 flex items-center justify-between gap-2">
-                              <span className="text-[8px] font-black uppercase text-white/30 tracking-wider shrink-0 flex items-center gap-1">
-                                <Layers size={10} className="text-secondary-400 opacity-60" />
-                                <span>Groupe :</span>
-                              </span>
-                              <div className="flex-1 min-w-0">
-                                <CustomSelect
-                                  value={currentGroup}
-                                  options={groupsOptions}
-                                  onChange={(newGroup) => handleAssignGroup(cat, newGroup)}
-                                  icon={Layers}
-                                  className="px-2.5 py-1 rounded-xl text-[10px] font-bold h-7"
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      };
-
-                      if (selectedGroupFilter !== 'all') {
-                        return (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                            {matchingCats.sort((a, b) => a.localeCompare(b)).map(renderCatItem)}
-                          </div>
-                        );
-                      }
-
-                      const groupsWithContent = combined.filter(grp => matchingCats.some(c => getCategoryGroup(c) === grp));
-                      return groupsWithContent.map(grp => {
-                        const catsInThisGroup = matchingCats.filter(c => getCategoryGroup(c) === grp).sort((a, b) => a.localeCompare(b));
-                        return (
-                          <div key={grp} className="space-y-2">
-                            <div className="flex items-center justify-between px-3 py-1.5 bg-white/[0.02] border border-white/5 rounded-xl">
-                              <div className="flex items-center gap-2">
-                                <Layers size={13} className="text-secondary-400" />
-                                <span className="text-[10px] font-black uppercase tracking-wider text-secondary-200">{grp}</span>
-                              </div>
-                              <span className="text-[8px] font-mono font-bold text-white/30">{catsInThisGroup.length} catégorie(s)</span>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                              {catsInThisGroup.map(renderCatItem)}
-                            </div>
-                          </div>
-                        );
-                      });
-                    })()}
-                  </div>
-                </>
-              );
-            })()}
-
-            <div className="pt-3.5 border-t border-white/5 flex items-center justify-between shrink-0 mt-auto">
-              {masquees.length > 0 ? (
-                <button 
-                  type="button"
-                  onClick={() => setMasquees([])}
-                  className="text-[9px] font-black uppercase tracking-wider text-white/40 hover:text-white transition-colors cursor-pointer"
-                >
-                  Réinitialiser la visibilité
-                </button>
-              ) : <div />}
-              <button 
-                type="button"
-                onClick={() => { setShowListPopover(false); setCategorySearch(''); setSelectedGroupFilter('all'); }}
-                className="px-5 py-2.5 bg-white text-black font-black uppercase text-[10px] tracking-widest rounded-xl hover:bg-white/90 transition-all cursor-pointer shadow-lg active:scale-95"
-              >
-                Terminer
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
+      {/* CATÉGORIES */}
+      {showListPopover && (
+        <GestionCategories
+          onFermer={() => setShowListPopover(false)}
+          echap={!editingCat}
+          CustomSelect={CustomSelect}
+          toutesLesCategories={toutesLesCategories}
+          categoriesPerso={categoriesPerso}
+          masquees={masquees}
+          setMasquees={setMasquees}
+          toggleVisibility={toggleVisibility}
+          removeCategory={removeCategory}
+          onPersonnaliser={(cat) => {
+            const info = getCategoryIconInfo(cat);
+            setEditingCat({ nom: cat, icone: info.iconName || 'Tag', couleur: info.hex || '#818cf8', groupe: getCategoryGroup(cat) });
+          }}
+          userManagedGroups={userManagedGroups}
+          setUserManagedGroups={setUserManagedGroups}
+          handleAssignGroup={handleAssignGroup}
+          handleDeleteGroup={handleDeleteGroup}
+        />
       )}
 
-      {/* MODALE DÉTAILS BUDGETS (PORTAL) */}
-      {showBudgetDetails && createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-          <div 
-            className="absolute inset-0 bg-black/70 backdrop-blur-[var(--glass-blur)] transition-opacity animate-in fade-in duration-200"
-            onClick={() => { setShowBudgetDetails(false); setEditingBudget(null); }} 
-          />
-          
-          <div className="relative w-full max-w-md bg-[var(--surface)] border border-white/10 rounded-3xl shadow-2xl p-6 z-[10000] animate-in fade-in zoom-in-95 duration-200 overflow-visible">
-            <div className="flex items-center justify-between mb-5 pb-3 border-b border-white/5">
-              <div>
-                <h4 className="text-[11px] font-black uppercase text-[var(--secondary)] tracking-widest leading-none mb-1">Détails des budgets</h4>
-                <p className="text-[9px] text-[var(--text-main)]/40 font-bold uppercase tracking-wider">Structure des dépenses</p>
-              </div>
-              
-              <div className="flex items-center gap-3">
-                <div className="w-24">
-                  <CustomSelect 
-                    value={selectedBudgetYear || new Date().getFullYear()}
-                    options={optionsAnnees}
-                    onChange={(valeurSelectionnee) => {
-                      setSelectedBudgetYear(Number(valeurSelectionnee));
-                      setEditingBudget(null);
-                    }}
-                    className="px-2.5 py-1 rounded-lg text-[10px]" 
-                  />
-                </div>
-
-                <button 
-                  type="button"
-                  onClick={() => { setShowBudgetDetails(false); setEditingBudget(null); }} 
-                  className="p-1.5 bg-white/5 hover:bg-white/10 rounded-xl text-[var(--text-main)]/40 hover:text-[var(--text-main)] transition-all cursor-pointer"
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-row gap-1 overflow-x-auto pb-2 mb-4 no-scrollbar border-b border-white/[0.03] select-none">
-              {listeMoisDisponibles.length > 0 ? (
-                listeMoisDisponibles.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => {
-                      setSelectedBudgetMonth(m);
-                      setEditingBudget(null);
-                    }}
-                    className={`px-3 py-1.5 rounded-lg text-[8px] font-black uppercase tracking-wider transition-all whitespace-nowrap border shrink-0 cursor-pointer ${
-                      selectedBudgetMonth === m
-                        ? 'bg-[var(--secondary)]/10 text-[var(--secondary)] border-[var(--secondary)]/30'
-                        : 'bg-white/[0.01] text-[var(--text-main)]/40 border-white/5 hover:text-[var(--text-main)]/70'
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))
-              ) : (
-                <span className="text-[8px] font-black uppercase text-[var(--text-main)]/20 tracking-wider py-1.5">
-                  Aucun mois enregistré
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-4 max-h-[480px] overflow-y-auto pr-1 custom-scrollbar">
-              {(() => {
-                const anneeCible = selectedBudgetYear || new Date().getFullYear();
-                const budgetsFiltres = budgets.filter(b => {
-                  const bAnnee = b.Annee || b.annee;
-                  return bAnnee === anneeCible && b.mois === (selectedBudgetMonth || b.mois);
-                });
-
-                if (budgets.length === 0 || budgetsFiltres.length === 0) {
-                  return <p className="text-[10px] text-center py-12 text-[var(--text-main)]/20 font-bold uppercase italic tracking-widest">Aucun budget pour cette période</p>;
-                }
-
-                return [...budgetsFiltres]
-                  .sort((a, b) => a.nom.localeCompare(b.nom))
-                  .map((b) => {
-                    const bAnnee = b.Annee || b.annee;
-                    const depenseReelle = depenseDuBudget({ ...b, annee: bAnnee }, toutesLesTransactions);
-
-                    const pourcentage = Math.min((depenseReelle / b.somme) * 100, 100);
-                    const estDepasse = depenseReelle > b.somme;
-                    const uniqueKey = b.id || `${b.nom}-${b.compte}-${b.mois}-${bAnnee}`;
-                    const isEditing = editingBudget && editingBudget.id_ref === uniqueKey;
-
-                    return (
-                      <div key={uniqueKey} className="group relative">
-                        {isEditing ? (
-                          <div className="bg-[var(--glass-bg)] p-3 rounded-xl border border-[var(--primary)]/30 animate-in zoom-in-95 duration-200">
-                            <div className="flex flex-col gap-2">
-                              <div className="flex items-center gap-2">
-                                <div className="w-8 h-8 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center shrink-0">
-                                  <CategoryIcon name={editingBudget.nom} size={16} />
-                                </div>
-                                <input 
-                                  className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-[11px] text-[var(--text-main)] font-bold outline-none focus:border-[var(--primary)]"
-                                  value={editingBudget.nom}
-                                  onChange={e => setEditingBudget({...editingBudget, nom: e.target.value})}
-                                  autoFocus
-                                />
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <input 
-                                  type="number"
-                                  className="flex-1 bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-[11px] text-[var(--text-main)] outline-none focus:border-[var(--primary)] font-mono"
-                                  value={editingBudget.somme}
-                                  onChange={e => setEditingBudget({...editingBudget, somme: e.target.value})}
-                                />
-                                <button 
-                                  type="button"
-                                  onClick={() => handleUpdateBudget(editingBudget, b.nom)}
-                                  className="p-2 bg-[var(--primary)] text-[var(--text-main)] rounded-lg hover:scale-105 transition-all cursor-pointer"
-                                >
-                                  <Check size={12} />
-                                </button>
-                                <button 
-                                  type="button"
-                                  onClick={() => setEditingBudget(null)}
-                                  className="p-2 bg-[var(--glass-bg)] text-[var(--text-main)]/50 rounded-lg hover:bg-[var(--glass-bg)] cursor-pointer"
-                                >
-                                  <X size={12} />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="group/item py-1">
-                            <div className="flex justify-between items-start mb-1.5">
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <CategoryIcon name={b.nom} size={16} />
-                                <div className="flex flex-col min-w-0">
-                                  <span className="text-[11px] font-black text-[var(--text-main)]/90 leading-tight truncate flex items-center gap-1.5">
-                                    {b.nom}
-                                    {b.regle_id && <Repeat size={11} className="text-[var(--secondary)]/80 shrink-0" aria-label="Chaque mois" />}
-                                  </span>
-                                  <div className="flex items-center gap-2 mt-1">
-                                    <span className="text-[7px] px-1.5 py-0.5 bg-white/5 rounded-sm text-[var(--text-main)]/40 font-bold uppercase tracking-tighter border border-white/5 truncate max-w-[120px]">
-                                      {b.compte}
-                                    </span>
-                                    <span className="text-[7px] text-[var(--secondary)]/60 font-black uppercase tracking-tighter">
-                                      {b.mois} {bAnnee}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                              
-                              <div className="flex items-center gap-3 shrink-0">
-                                <span className={`text-[10px] font-mono font-bold ${estDepasse ? 'text-rose-400' : 'text-emerald-400'}`}>
-                                  {depenseReelle.toFixed(0)}€<span className="text-[var(--text-main)]/20 mx-0.5">/</span>{b.somme}€
-                                </span>
-                                
-                                <div className="flex items-center gap-1 opacity-80 sm:opacity-0 group-hover/item:opacity-100 transition-opacity">
-                                  <button 
-                                    type="button"
-                                    onClick={() => setEditingBudget({...b, id_ref: uniqueKey})}
-                                    className="p-1 text-[var(--text-main)]/30 hover:text-blue-400 transition-colors cursor-pointer"
-                                  >
-                                    <Edit3 size={12} />
-                                  </button>
-                                  <button 
-                                    type="button"
-                                    onClick={() => confirmDelete2(b)}
-                                    className="p-1 text-[var(--text-main)]/30 hover:text-rose-500 transition-colors cursor-pointer"
-                                  >
-                                    <Trash2 size={12} />
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="relative w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-                              <div 
-                                className={`h-full transition-all duration-1000 ${estDepasse ? 'bg-rose-500' : 'bg-[var(--primary)]'}`}
-                                style={{ width: `${pourcentage}%` }}
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  });
-              })()}
-            </div>
+      {/* SUIVI DES BUDGETS */}
+      {showBudgetDetails && (
+        <Fenetre
+          titre="Suivi des budgets"
+          sousTitre="Ce que vous avez dépensé, et ce qu'il reste, catégorie par catégorie"
+          onFermer={() => { setShowBudgetDetails(false); setEditingBudget(null); }}
+          largeur="max-w-xl"
+          className="h-[min(640px,85vh)]"
+        >
+          <div className="px-5 pt-3 pb-4 flex-1 flex flex-col min-h-0">
+            <SuiviBudgets {...propsSuiviBudgets} />
           </div>
-        </div>,
-        document.body
+        </Fenetre>
       )}
 
       {/* MODALE PERSONNALISER CATÉGORIE (ICÔNE ET COULEUR) */}

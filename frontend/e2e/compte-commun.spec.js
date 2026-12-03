@@ -129,8 +129,8 @@ test('dans Gérer, la personne invitée voit les objectifs budgétaires du compt
   const budgets = [{ id: 3, utilisateur: 'theo', nom: 'Courses', somme: 300, mois: 'Novembre', annee: 2026, compte: 'Compte Commun · theo', type: 'Categorie', partage: 'theo' }];
   const erreurs = await ouvrir(page, { comptes, transactions, budgets, partages: [{ id: 4, etat: 'actif', role: 'invite', avec: 'theo', comptes: ['Compte Commun · theo'] }] });
   await page.getByRole('button', { name: 'Gérer' }).locator('visible=true').first().click({ timeout: 30_000 });
-  const suivi = page.getByRole('button', { name: /Suivi Budgets/ });
-  await expect(suivi).toContainText('1 objectifs au total');
+  const suivi = page.getByRole('button', { name: /Suivi des budgets/ });
+  await expect(suivi).toContainText('1 objectif au total');
   await suivi.click();
   await expect(page.getByText(/300/).first()).toBeVisible();
   await page.screenshot({ path: 'test-results/gerer-objectif-partage.png' });
