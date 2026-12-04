@@ -821,7 +821,7 @@ const TAB_CONFIG = {
   depenses: { icon: ArrowDownCircle, label: 'Dépenses', className: '' },
   transferts: { icon: RefreshCw, label: 'Transferts', className: '' },
   // ✅ Désormais synchronisé sur ton point de rupture exact (2000px)
-  Catégories: { icon: BarChartHorizontal, label: 'Catégories', className: 'min-[2000px]:hidden' }, 
+  Catégories: { icon: BarChartHorizontal, label: 'Catégories', className: 'analyse-a-cote:hidden' }, 
   Variations: { icon: TrendingUp, label: 'Variations', className: '' },
   flash: { icon: Zap, label: 'Insights', className: '' },
   abonnements: { icon: Repeat, label: 'Abonnements', className: '' }

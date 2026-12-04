@@ -1716,7 +1716,7 @@ export default function DashboardView(props) {
 
                       <div className="flex-1 overflow-y-auto min-h-0 p-4 custom-scrollbar">
                         {tabActive === 'Catégories' && (
-                          <div className="flex flex-col h-full min-h-0 min-[2000px]:hidden">
+                          <div className="flex flex-col h-full min-h-0 analyse-a-cote:hidden">
                             <h3 className="text-[var(--text-main)]/30 font-black text-[10px] uppercase tracking-[0.2em] mb-4 shrink-0"> 
                               Analyse par Catégorie 
                             </h3>
@@ -1756,7 +1756,7 @@ export default function DashboardView(props) {
                         )}
 
                         {tabActive !== 'Variations' && tabActive !== 'flash' && tabActive !== 'abonnements' && (
-                          <div className={`${tabActive === 'Catégories' ? 'hidden min-[2000px]:block' : 'block'} space-y-1.5 h-full`}>
+                          <div className={`${tabActive === 'Catégories' ? 'hidden analyse-a-cote:block' : 'block'} space-y-1.5 h-full`}>
                             {filteredTransactions.length > 0 ? (
                               filteredTransactions
                                 .sort((a, b) => new Date(b.date) - new Date(a.date))
@@ -1790,8 +1790,8 @@ export default function DashboardView(props) {
                 })()}
               </div>
 
-              {/* GRAPHE CATÉGORIES (SEULEMENT > 2000px) */}
-              <div className="hidden min-[2000px]:flex basis-[350px] max-h-[350px] bg-[var(--glass-bg)] rounded-[var(--radius)] border border-white/5 p-4 my-4 flex-col overflow-hidden shrink-0 mx-4">
+              {/* GRAPHE CATÉGORIES : seulement sur un écran large et haut (variante analyse-a-cote) */}
+              <div className="hidden analyse-a-cote:flex basis-[350px] max-h-[350px] bg-[var(--glass-bg)] rounded-[var(--radius)] border border-white/5 p-4 my-4 flex-col overflow-hidden shrink-0 mx-4">
                 <h3 className="text-[var(--text-main)]/30 font-black text-[10px] uppercase tracking-[0.2em] mb-4">
                   Analyse par Catégorie
                 </h3>
