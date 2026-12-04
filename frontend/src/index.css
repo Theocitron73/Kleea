@@ -2,6 +2,9 @@
 
 /* Menu placé à gauche (préférence du profil) : `menu-gauche:` cible les éléments sous le conteneur .menu-gauche. */
 @custom-variant menu-gauche (&:where(.menu-gauche, .menu-gauche *));
+/* Écran large ET haut : l'analyse par catégorie tient sous le Flux mensuel sans écraser la liste des opérations.
+   Moins haut (iMac, portable 2K), elle reste dans l'onglet « Catégories ». */
+@custom-variant analyse-a-cote (@media (min-width: 2000px) and (min-height: 1250px));
 
 /* =========================================================================
    THÈME : les classes Tailwind sont branchées sur les réglages du Studio.

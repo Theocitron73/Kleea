@@ -128,9 +128,11 @@ test('l’en-tête de Flux mensuel reste sur une ligne et aligné avec le Bilan 
   });
   for (const width of [1024, 1100, 1280, 1366, 1440, 1536, 1680, 1920, 2200]) {
     await page.setViewportSize({ width, height: 900 });
-    const [a, b] = [await mesurer(flux), await mesurer(bilan)];
-    expect(a, `Flux à ${width}`).toMatchObject({ lignes: 1, depasse: false, ongletsSurLaLigneDuTitre: true });
-    expect({ haut: a.haut, bas: a.bas, titreHaut: a.titreHaut }, `alignement à ${width}`).toEqual({ haut: b.haut, bas: b.bas, titreHaut: b.titreHaut });
+    // La mise en page se recalcule après le redimensionnement : on mesure jusqu'à ce qu'elle soit posée.
+    await expect.poll(async () => {
+      const [a, b] = [await mesurer(flux), await mesurer(bilan)];
+      return { lignes: a.lignes, depasse: a.depasse, ongletsSurLaLigneDuTitre: a.ongletsSurLaLigneDuTitre, ecart: [a.haut - b.haut, a.bas - b.bas, a.titreHaut - b.titreHaut] };
+    }, { message: `Flux à ${width}` }).toEqual({ lignes: 1, depasse: false, ongletsSurLaLigneDuTitre: true, ecart: [0, 0, 0] });
     if (width === 1024 || width === 1366 || width === 1920) await page.screenshot({ path: `test-results/entetes-${width}.png` });
   }
 });
