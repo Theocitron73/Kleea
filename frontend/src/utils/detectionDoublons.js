@@ -71,31 +71,27 @@ const BANQUE_STOP_WORDS = new Set([
     return isNaN(d.getTime()) ? null : d;
   };
 
+  const normaliserCompte = (nom) => (nom || "").toUpperCase().replace(/[^A-Z0-9]/g, '');
+
   // 🟢 VÉRIFICATION UNIQUE AVEC CONTRAINTE DE DISTANCE DE DATES
   export const findSingleDuplicate = (incomingTx, existingList, claimedIds, maxAllowedDays) => {
     const incMontant = parseFloat(incomingTx.montant) || 0;
     const incDate = parseDateOnly(incomingTx.date);
     if (!incDate) return null;
 
-    const incCompte = (incomingTx.compte || "").trim().toUpperCase();
+    const incCompte = normaliserCompte(incomingTx.compte);
 
     for (const exist of existingList) {
       if (claimedIds.has(exist.id)) continue;
 
       // 1. Montant identique au centime près
+      // (comparé en centimes : 14,98 et 14,99 sont deux montants différents)
       const existMontant = parseFloat(exist.montant) || 0;
-      if (Math.abs(Math.abs(incMontant) - Math.abs(existMontant)) > 0.01) continue;
-      if ((incMontant > 0) !== (existMontant > 0)) continue;
+      if (Math.round(incMontant * 100) !== Math.round(existMontant * 100)) continue;
 
-      // 2. Vérification compte
-      const existCompte = (exist.compte || "").trim().toUpperCase();
-      if (incCompte && existCompte) {
-        const c1 = incCompte.replace(/[^A-Z0-9]/g, '');
-        const c2 = existCompte.replace(/[^A-Z0-9]/g, '');
-        const isLivret1 = c1.includes('LIVRET') || c1.includes('LEP') || c1.includes('LDDS');
-        const isLivret2 = c2.includes('LIVRET') || c2.includes('LEP') || c2.includes('LDDS');
-        if (isLivret1 !== isLivret2) continue;
-      }
+      // 2. Même compte : la même dépense payée sur deux comptes n'est pas un doublon
+      const existCompte = normaliserCompte(exist.compte);
+      if (incCompte && existCompte && incCompte !== existCompte) continue;
 
       // 3. Écart de date
       const existDate = parseDateOnly(exist.date);
