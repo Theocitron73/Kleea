@@ -331,5 +331,28 @@ class CompteurDuBoutonSynchroniser(Base):
         self.assertEqual(compter_nouvelles(self, powens, en_base=[(jour(-1), -2.5, "CB BOULANGERIE PAUL")]), 1)
 
 
+class DetectionDesDoublonsALImport(unittest.TestCase):
+    """is_duplicate_py : même compte et même montant au centime près."""
+
+    EN_BASE = [{"id": 1, "date": "2026-11-30", "montant": -18.2, "nom": "FIGARO SAS", "compte": "CCP Theo"}]
+
+    def doublon(self, **nouvelle):
+        from imports_bancaires import is_duplicate_py
+        tx = {"date": "2026-11-30", "montant": -18.2, "nom": "FIGARO SAS 84AVIGNON", "compte": "CCP Theo", **nouvelle}
+        return is_duplicate_py(tx, self.EN_BASE, set())
+
+    def test_meme_operation_meme_compte(self):
+        self.assertTrue(self.doublon())
+
+    def test_autre_compte_pas_un_doublon(self):
+        self.assertFalse(self.doublon(compte="CCP Aude"))
+
+    def test_un_centime_d_ecart_pas_un_doublon(self):
+        self.assertFalse(self.doublon(montant=-18.19))
+
+    def test_nom_de_compte_sans_espaces_ni_casse(self):
+        self.assertTrue(self.doublon(compte="ccp-theo"))
+
+
 if __name__ == "__main__":
     unittest.main()

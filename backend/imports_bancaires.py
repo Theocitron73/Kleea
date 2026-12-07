@@ -356,7 +356,7 @@ def is_duplicate_py(new_tx: dict, existing_tx_list: list, claimed_ids: set) -> b
     except ValueError:
         return False
 
-    new_compte = (new_tx.get('compte') or new_tx.get('co') or "").strip().upper()
+    new_compte = normalize_acc_name(new_tx.get('compte') or new_tx.get('co') or "")
     new_nom = new_tx.get('nom') or new_tx.get('n') or ""
 
     for exist in existing_tx_list:
@@ -365,7 +365,7 @@ def is_duplicate_py(new_tx: dict, existing_tx_list: list, claimed_ids: set) -> b
             continue
 
         # 1. Compte
-        exist_compte = (exist.get('compte') or "").strip().upper()
+        exist_compte = normalize_acc_name(exist.get('compte') or "")
         if new_compte and exist_compte and new_compte != exist_compte:
             continue
 
@@ -375,9 +375,8 @@ def is_duplicate_py(new_tx: dict, existing_tx_list: list, claimed_ids: set) -> b
         except (ValueError, TypeError):
             continue
 
-        if abs(abs(new_amount) - abs(exist_amount)) > 0.01:
-            continue
-        if (new_amount > 0) != (exist_amount > 0):
+        # Comparé en centimes : 14,98 et 14,99 sont deux montants différents
+        if round(new_amount * 100) != round(exist_amount * 100):
             continue
 
         # 3. Écart de date (max 3 jours)
