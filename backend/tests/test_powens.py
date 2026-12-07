@@ -232,27 +232,70 @@ class JetonChiffre(Base):
             self.assertIsNone(aide.dechiffrer_jeton(None))
 
 
+def jour(decalage):
+    """Une date relative à aujourd'hui, à Paris : les tests ne dépendent pas du jour où ils tournent."""
+    from routes.powens import PARIS
+    return (datetime.now(PARIS).date() + timedelta(days=decalage)).isoformat()
+
+
 class OperationsAVenir(Base):
     def test_les_operations_a_venir_sont_ignorees(self):
         from routes.powens import get_powens_transactions
         self.get.return_value = reponse_http(200, {"transactions": [
-            {"id": 1, "wording": "CB CARREFOUR", "value": -42.0, "coming": False},
-            {"id": 2, "wording": "PRLV EN ATTENTE", "value": -9.99, "coming": True},
-            {"id": 3, "wording": "VIR SALAIRE", "value": 2500.0},
+            {"id": 1, "wording": "CB CARREFOUR", "value": -42.0, "date": jour(-2), "coming": False},
+            {"id": 2, "wording": "PRLV EN ATTENTE", "value": -9.99, "date": jour(-1), "coming": True},
+            {"id": 3, "wording": "VIR SALAIRE", "value": 2500.0, "date": jour(0)},
         ]})
         self.assertEqual([tx["id"] for tx in get_powens_transactions("jeton-theo")], [1, 3])
+
+    def test_une_date_de_debit_future_compte_comme_a_venir_meme_sans_le_drapeau(self):
+        # Carte à débit différé : la banque envoie l'achat sans « coming », mais débité à la fin du mois.
+        from routes.powens import get_powens_transactions
+        self.get.return_value = reponse_http(200, {"transactions": [
+            {"id": 1, "wording": "CB AMAZON", "value": -30.0, "date": jour(20), "rdate": jour(-1), "coming": False},
+            {"id": 2, "wording": "PRLV EDF", "value": -60.0, "date": jour(1)},
+            {"id": 3, "wording": "CB BOULANGERIE", "value": -4.5, "date": jour(0), "rdate": jour(0)},
+        ]})
+        self.assertEqual([tx["id"] for tx in get_powens_transactions("jeton-theo")], [3])
+
+    def test_une_operation_retiree_par_la_banque_est_ignoree(self):
+        from routes.powens import get_powens_transactions
+        self.get.return_value = reponse_http(200, {"transactions": [
+            {"id": 1, "wording": "CB EN ATTENTE", "value": -12.0, "date": jour(-3), "deleted": "2026-12-01 10:00:00"},
+            {"id": 2, "wording": "CB DEFINITIVE", "value": -12.0, "date": jour(-2), "deleted": None},
+        ]})
+        self.assertEqual([tx["id"] for tx in get_powens_transactions("jeton-theo")], [2])
 
     def test_l_import_ne_propose_pas_les_operations_a_venir(self):
         with self.engine.begin() as conn:
             conn.execute(text("CREATE TABLE categories (nom TEXT, utilisateur TEXT)"))
         self.get.return_value = reponse_http(200, {"transactions": [
-            {"id": 1, "id_account": 7, "wording": "CB CARREFOUR", "value": -42.0, "date": "2026-12-01", "coming": False},
-            {"id": 2, "id_account": 7, "wording": "PRLV EN ATTENTE", "value": -9.99, "date": "2026-12-05", "coming": True},
+            {"id": 1, "id_account": 7, "wording": "CB CARREFOUR", "value": -42.0, "date": jour(-5), "coming": False},
+            {"id": 2, "id_account": 7, "wording": "PRLV EN ATTENTE", "value": -9.99, "date": jour(-1), "coming": True},
+            {"id": 3, "id_account": 7, "wording": "CB DIFFEREE", "value": -15.0, "date": jour(10)},
         ]})
-        with mock.patch("routes.powens.get_mots_cles_rules", return_value=[]),                 mock.patch("routes.powens.fetch_memoire_data", return_value=[]):
+        with mock.patch("routes.powens.get_mots_cles_rules", return_value=[]),              mock.patch("routes.powens.fetch_memoire_data", return_value=[]):
             reponse = self.client.get("/import-powens", params={"account_id": "7", "compte_nom": "CCP"}, headers=self.theo)
         self.assertEqual(reponse.status_code, 200, reponse.text)
         self.assertEqual([t["nom"] for t in reponse.json()], ["CB CARREFOUR"])
+
+    def test_le_bouton_synchroniser_ne_compte_pas_les_operations_a_venir(self):
+        # Le compteur « nouvelles opérations » (check-sync) passe par le même filtre que l'import.
+        with self.engine.begin() as conn:
+            conn.execute(text("DROP TABLE transactions"))
+            conn.execute(text("CREATE TABLE transactions (utilisateur TEXT, date TEXT, montant REAL, compte TEXT)"))
+            conn.execute(text("CREATE TABLE configuration (utilisateur TEXT, compte TEXT, powens_name TEXT)"))
+            conn.execute(text("INSERT INTO configuration VALUES ('theo', 'CCP', NULL)"))
+        transactions = [
+            {"id": 1, "id_account": 7, "wording": "CB NOUVELLE", "value": -42.0, "date": jour(-2)},
+            {"id": 2, "id_account": 7, "wording": "PRLV EN ATTENTE", "value": -9.99, "date": jour(-1), "coming": True},
+            {"id": 3, "id_account": 7, "wording": "CB DIFFEREE", "value": -15.0, "date": jour(12)},
+        ]
+        self.get.side_effect = lambda url, **_: reponse_http(200, {"accounts": [{"id": 7}]} if url.endswith("/accounts") else {"transactions": transactions})
+        with mock.patch("routes.powens.build_powens_account_id_to_kleea_map", return_value={"7": "CCP"}):
+            reponse = self.client.get("/powens/check-sync/theo", headers=self.theo)
+        self.assertEqual(reponse.status_code, 200, reponse.text)
+        self.assertEqual(reponse.json()["count"], 1)
 
 
 if __name__ == "__main__":

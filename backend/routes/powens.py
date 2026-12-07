@@ -12,12 +12,15 @@ from journaux import detail_erreur, logger
 from schemas import PowensCallback
 from sqlalchemy import text
 from typing import Optional
+from zoneinfo import ZoneInfo
 from urllib.parse import quote
 from base import ALGORITHM, SECRET_KEY, engine, get_current_user
 from routes.alertes import noter_synchro
 from chiffrement import chiffrer_jeton, dechiffrer_jeton, decrypt_iban
 from routes.categories import CATEGORIES_DEFAUT, fetch_memoire_data, get_mots_cles_rules, matches_keyword_boundary
 
+
+PARIS = ZoneInfo("Europe/Paris")
 
 router = APIRouter()
 
@@ -233,10 +236,27 @@ def get_powens_transactions(user_token: str):
         logger.error(f"Erreur Powens {res.status_code} à la lecture des transactions")
         raise Exception(f"Erreur API Powens ({res.status_code}): {res.text}")
 
-    # Les opérations à venir (« coming ») n'ont pas encore leur libellé définitif : catégorisées tel quel,
-    # elles le seraient mal. On ne les voit qu'une fois passées, avec leur vrai libellé.
+    # Les opérations à venir n'ont pas encore leur libellé définitif : catégorisées tel quel, elles le seraient mal.
+    # On ne les voit qu'une fois passées, avec leur vrai libellé.
     data = res.json()
-    return [tx for tx in data.get("transactions", []) if not tx.get("coming")]
+    transactions = data.get("transactions", [])
+    retenues = [tx for tx in transactions if not operation_pas_encore_passee(tx)]
+    if len(retenues) < len(transactions):
+        logger.info(f"Powens : {len(transactions) - len(retenues)} opération(s) à venir ou retirée(s) ignorée(s)")
+    return retenues
+
+
+def operation_pas_encore_passee(tx: dict, aujourd_hui=None) -> bool:
+    """Vrai pour une opération à ne pas importer encore.
+
+    Powens la marque `coming` tant qu'elle n'est pas débitée, mais certaines banques l'envoient sans ce drapeau,
+    avec une date de débit future (carte à débit différé, prélèvement annoncé) : la date compte donc aussi.
+    Une opération retirée par la banque (`deleted`) n'existe plus.
+    """
+    if tx.get("coming") or tx.get("deleted"):
+        return True
+    debit = to_pure_date(tx.get("date"))
+    return bool(debit and debit > (aujourd_hui or datetime.now(PARIS).date()))
 
 
 @router.get("/import-powens")
