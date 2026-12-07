@@ -7,7 +7,7 @@ import os
 import requests
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Header
-from imports_bancaires import build_powens_account_id_to_kleea_map, is_duplicate_py, match_powens_to_user_category, normalize_acc_name, normalize_powens_transactions, to_pure_date
+from imports_bancaires import are_labels_similar_py, build_powens_account_id_to_kleea_map, is_duplicate_py, match_powens_to_user_category, normalize_acc_name, normalize_powens_transactions, to_pure_date
 from journaux import detail_erreur, logger
 from schemas import PowensCallback
 from sqlalchemy import text
@@ -563,10 +563,14 @@ def check_sync_status(username: str, current_user: str = Depends(get_current_use
     if not acc_id_to_kleea:
         return {"has_pending": False, "count": 0, "accounts": {}}
 
-    # 3. Récupération des transactions en BDD (converties en date pure)
+    # 3. Récupération des transactions en BDD (converties en date pure).
+    # Une opération divisée n'est plus dans `transactions` : son empreinte d'origine est dans `split_sources`,
+    # que l'import consulte aussi. Sans elle, l'opération divisée resterait « nouvelle » pour toujours.
     with engine.connect() as conn:
         query_existing = text("""
-            SELECT date, montant, compte FROM transactions WHERE LOWER(utilisateur) = LOWER(:u)
+            SELECT date, montant, compte, nom FROM transactions WHERE LOWER(utilisateur) = LOWER(:u)
+            UNION ALL
+            SELECT date, montant, compte, nom FROM split_sources WHERE LOWER(utilisateur) = LOWER(:u)
         """)
         existing_rows = conn.execute(query_existing, {"u": user_clean}).fetchall()
 
@@ -580,7 +584,7 @@ def check_sync_status(username: str, current_user: str = Depends(get_current_use
         c_norm = normalize_acc_name(str(r[2] or ""))
         if c_norm not in db_by_acc:
             db_by_acc[c_norm] = []
-        db_by_acc[c_norm].append({"date": d_obj, "montant": m_val, "matched": False})
+        db_by_acc[c_norm].append({"date": d_obj, "montant": m_val, "nom": r[3] or "", "matched": False})
 
     # Fenêtre glissante de 60 jours
     now = datetime.now()
@@ -615,6 +619,7 @@ def check_sync_status(username: str, current_user: str = Depends(get_current_use
         valid_powens_txs.append({
             "date": d_obj,
             "montant": montant,
+            "nom": tx.get("simplified_wording") or tx.get("wording") or tx.get("raw_wording") or "",
             "local_account": local_account,
             "acc_norm": normalize_acc_name(local_account)
         })
@@ -645,7 +650,17 @@ def check_sync_status(username: str, current_user: str = Depends(get_current_use
                         found_in_db = True
                         break
 
-        # C. Transaction non trouvée en base -> nouvelle transaction en attente
+        # C. Deux opérations identiques le même jour (deux cafés à 2,50 €) : Kleea n'en garde qu'une, et l'import
+        # écarte la seconde comme doublon (même jour, même montant, libellé proche). La compter la laisserait
+        # « nouvelle » pour toujours. Un autre libellé (autre commerçant, même montant) reste bien compté.
+        if not found_in_db:
+            found_in_db = any(
+                db_item["date"] == p_date and abs(db_item["montant"] - p_amount) < 0.005
+                and are_labels_similar_py(p_tx["nom"], db_item["nom"])
+                for db_item in candidates
+            )
+
+        # D. Transaction non trouvée en base -> nouvelle transaction en attente
         if not found_in_db:
             total_pending += 1
             raw_tx_date_str = p_date.strftime("%Y-%m-%d")

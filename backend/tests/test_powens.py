@@ -281,21 +281,54 @@ class OperationsAVenir(Base):
 
     def test_le_bouton_synchroniser_ne_compte_pas_les_operations_a_venir(self):
         # Le compteur « nouvelles opérations » (check-sync) passe par le même filtre que l'import.
-        with self.engine.begin() as conn:
-            conn.execute(text("DROP TABLE transactions"))
-            conn.execute(text("CREATE TABLE transactions (utilisateur TEXT, date TEXT, montant REAL, compte TEXT)"))
-            conn.execute(text("CREATE TABLE configuration (utilisateur TEXT, compte TEXT, powens_name TEXT)"))
-            conn.execute(text("INSERT INTO configuration VALUES ('theo', 'CCP', NULL)"))
-        transactions = [
+        self.assertEqual(compter_nouvelles(self, [
             {"id": 1, "id_account": 7, "wording": "CB NOUVELLE", "value": -42.0, "date": jour(-2)},
             {"id": 2, "id_account": 7, "wording": "PRLV EN ATTENTE", "value": -9.99, "date": jour(-1), "coming": True},
             {"id": 3, "id_account": 7, "wording": "CB DIFFEREE", "value": -15.0, "date": jour(12)},
+        ]), 1)
+
+
+def compter_nouvelles(test, transactions, en_base=(), divisees=()):
+    """Le nombre que montre le bouton Synchroniser, pour ces opérations Powens et cette base."""
+    with test.engine.begin() as conn:
+        conn.execute(text("DROP TABLE transactions"))
+        conn.execute(text("CREATE TABLE transactions (utilisateur TEXT, date TEXT, montant REAL, compte TEXT, nom TEXT)"))
+        conn.execute(text("CREATE TABLE split_sources (utilisateur TEXT, date TEXT, montant REAL, compte TEXT, nom TEXT)"))
+        conn.execute(text("CREATE TABLE configuration (utilisateur TEXT, compte TEXT, powens_name TEXT)"))
+        conn.execute(text("INSERT INTO configuration VALUES ('theo', 'CCP', NULL)"))
+        for table, lignes in (("transactions", en_base), ("split_sources", divisees)):
+            for date_, montant, nom in lignes:
+                conn.execute(text(f"INSERT INTO {table} VALUES ('theo', :d, :m, 'CCP', :n)"), {"d": date_, "m": montant, "n": nom})
+    test.get.side_effect = lambda url, **_: reponse_http(200, {"accounts": [{"id": 7}]} if url.endswith("/accounts") else {"transactions": transactions})
+    with mock.patch("routes.powens.build_powens_account_id_to_kleea_map", return_value={"7": "CCP"}):
+        reponse = test.client.get("/powens/check-sync/theo", headers=test.theo)
+    test.assertEqual(reponse.status_code, 200, reponse.text)
+    return reponse.json()["count"]
+
+
+class CompteurDuBoutonSynchroniser(Base):
+    """Le compteur ne doit compter que ce qu'un import ajouterait : sinon il reste à 1 après avoir tout importé."""
+
+    def test_une_operation_divisee_n_est_plus_comptee_comme_nouvelle(self):
+        # Divisée en deux, l'opération d'origine n'est plus dans `transactions` mais dans `split_sources`.
+        powens = [{"id": 1, "id_account": 7, "wording": "CB CARREFOUR", "value": -42.0, "date": jour(-4)}]
+        parties = [(jour(-4), -30.0, "Courses"), (jour(-4), -12.0, "Maison")]
+        self.assertEqual(compter_nouvelles(self, powens, en_base=parties, divisees=[(jour(-4), -42.0, "CB CARREFOUR")]), 0)
+
+    def test_deux_operations_identiques_le_meme_jour_ne_laissent_pas_une_nouvelle_en_trop(self):
+        # Kleea n'en garde qu'une : l'import écarte la seconde comme doublon.
+        powens = [
+            {"id": 1, "id_account": 7, "wording": "CB CAFE DU COIN", "value": -2.5, "date": jour(-1)},
+            {"id": 2, "id_account": 7, "wording": "CB CAFE DU COIN", "value": -2.5, "date": jour(-1)},
         ]
-        self.get.side_effect = lambda url, **_: reponse_http(200, {"accounts": [{"id": 7}]} if url.endswith("/accounts") else {"transactions": transactions})
-        with mock.patch("routes.powens.build_powens_account_id_to_kleea_map", return_value={"7": "CCP"}):
-            reponse = self.client.get("/powens/check-sync/theo", headers=self.theo)
-        self.assertEqual(reponse.status_code, 200, reponse.text)
-        self.assertEqual(reponse.json()["count"], 1)
+        self.assertEqual(compter_nouvelles(self, powens, en_base=[(jour(-1), -2.5, "CB CAFE DU COIN")]), 0)
+
+    def test_meme_montant_le_meme_jour_mais_autre_commercant_reste_compte(self):
+        powens = [
+            {"id": 1, "id_account": 7, "wording": "CB BOULANGERIE PAUL", "value": -2.5, "date": jour(-1)},
+            {"id": 2, "id_account": 7, "wording": "CB RELAY PRESSE", "value": -2.5, "date": jour(-1)},
+        ]
+        self.assertEqual(compter_nouvelles(self, powens, en_base=[(jour(-1), -2.5, "CB BOULANGERIE PAUL")]), 1)
 
 
 if __name__ == "__main__":
