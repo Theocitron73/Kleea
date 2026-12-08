@@ -820,7 +820,7 @@ const TAB_CONFIG = {
   revenus: { icon: ArrowUpCircle, label: 'Revenus', className: '' },
   depenses: { icon: ArrowDownCircle, label: 'Dépenses', className: '' },
   transferts: { icon: RefreshCw, label: 'Transferts', className: '' },
-  // ✅ Désormais synchronisé sur ton point de rupture exact (2000px)
+  // Masqué quand l'analyse s'affiche à côté (variante analyse-a-cote d'index.css)
   Catégories: { icon: BarChartHorizontal, label: 'Catégories', className: 'analyse-a-cote:hidden' }, 
   Variations: { icon: TrendingUp, label: 'Variations', className: '' },
   flash: { icon: Zap, label: 'Insights', className: '' },
@@ -830,8 +830,9 @@ const TAB_CONFIG = {
 
 
 useEffect(() => {
-  // 1. On crée le media query calqué sur ton point de rupture de 2000px
-  const mediaQuery = window.matchMedia('(min-width: 2000px)');
+  // 1. Même condition que la variante CSS analyse-a-cote (index.css) : large ET haut.
+  //    Sur un iMac (large mais pas assez haut), l'onglet Catégories reste affiché et doit rester ouvrable.
+  const mediaQuery = window.matchMedia('(min-width: 2000px) and (min-height: 1250px)');
 
   // 2. La fonction qui vérifie si on doit réinitialiser l'onglet
   const handleScreenChange = (e) => {

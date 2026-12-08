@@ -35,6 +35,15 @@ for (const [width, height] of [[2240, 1130], [2560, 1000]]) {
   });
 }
 
+test("iMac (2240 × 1130) : l'onglet Catégories s'ouvre et affiche l'analyse", async ({ page }) => {
+  const erreurs = await ouvrir(page, 2240, 1130);
+  await page.locator('button[title="Catégories"]:visible').click();
+  await expect(analyseACote(page)).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await expect(analyseACote(page)).toHaveCount(1);
+  expect(erreurs).toEqual([]);
+});
+
 test('écran large et haut (2560 × 1440) : l’analyse s’affiche sous la liste, qui reste lisible', async ({ page }) => {
   const erreurs = await ouvrir(page, 2560, 1440);
   await expect(analyseACote(page)).toHaveCount(1);
