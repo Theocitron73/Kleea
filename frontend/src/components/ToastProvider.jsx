@@ -3,13 +3,16 @@ import { Toaster as SonnerToaster } from 'sonner';
 import { Check, X, AlertTriangle, Sparkles, Loader2 } from 'lucide-react';
 
 export default function ToastProvider() {
+  // Sur téléphone, les messages s'affichent en haut : en bas, ils cachaient la navigation et les boutons d'action.
+  const telephone = window.matchMedia('(max-width: 767px)').matches;
   return (
     <SonnerToaster
-      position="bottom-center"
+      position={telephone ? 'top-center' : 'bottom-center'}
       theme="dark"
       closeButton
       duration={5000}
       offset={36}
+      mobileOffset={{ top: 'calc(var(--barre-haut) + 0.5rem)', left: 12, right: 12 }}
       // 🌟 ICÔNES PERSONNALISÉES AVEC LOADER VIOLET
       icons={{
         loading: (
@@ -43,11 +46,11 @@ export default function ToastProvider() {
           backdropFilter: 'blur(var(--glass-blur))',
           WebkitBackdropFilter: 'blur(var(--glass-blur))',
           borderRadius: 'var(--radius)',
-          padding: '25px 25px',
+          padding: telephone ? '14px 16px' : '25px 25px',
           gap: '14px',
         },
         classNames: {
-          toast: 'group flex items-center select-none font-sans min-w-[420px] max-w-md',
+          toast: 'group flex items-center select-none font-sans md:min-w-[420px] max-w-md',
           title: 'text-[11px] font-black uppercase tracking-wider text-white leading-snug pl-1',
           description: 'text-[9.5px] font-bold text-white/70 uppercase tracking-widest mt-0.5 pl-1',
           closeButton: 'bg-white/10 hover:bg-white/20 text-white/70 hover:text-white border border-white/10 rounded-xl transition-all',

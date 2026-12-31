@@ -4,6 +4,7 @@ import { CategoryIcon, getCleanCategoryName } from '../categoryIcons';
 import { toast } from 'sonner';
 import { estTransfertInterne } from '../utils/finance';
 import SynchroPartagee from '../components/SynchroPartagee';
+import ApercuImportMobile from '../components/ApercuImportMobile';
 
 // Guide d'export CSV par banque (100% d'origine)
 function HelpPopover() {
@@ -133,6 +134,25 @@ export default function ImportView({
   const setTargetCompte = setImportCompte || setSelectedCompte;
 
   const isInternalTransfer = (cat) => estTransfertInterne('', cat);
+  const nbNouvelles = transactionsCalculees.filter(t => !t.isAlreadyImported).length;
+  const totaux = [
+    {
+      label: "Revenus",
+      val: transactionsCalculees.filter(t => t.montant > 0 && !isInternalTransfer(t.categorie)).reduce((acc, t) => acc + t.montant, 0),
+      color: "text-emerald-400"
+    },
+    {
+      label: "Dépenses",
+      val: transactionsCalculees.filter(t => t.montant < 0 && !isInternalTransfer(t.categorie)).reduce((acc, t) => acc + t.montant, 0),
+      color: "text-rose-400"
+    },
+    {
+      label: "Transferts",
+      val: transactionsCalculees.filter(t => isInternalTransfer(t.categorie)).reduce((acc, t) => acc + Math.abs(t.montant), 0),
+      color: "text-violet-400"
+    }
+  ];
+  const annulerImport = () => { setTempTransactions([]); setFileName(""); };
 
   useEffect(() => {
     if (transactionsCalculees && transactionsCalculees.length > 0) {
@@ -168,7 +188,7 @@ export default function ImportView({
         <button 
           type="button"
           onClick={() => setMobileSubTab('sources')}
-          className={`flex-1 py-3 text-center text-[10px] font-black uppercase tracking-wider transition-all border-b-2 cursor-pointer ${
+          className={`flex-auto py-3 text-center text-[10px] font-black uppercase tracking-wider transition-all border-b-2 cursor-pointer ${
             mobileSubTab === 'sources' 
               ? 'border-[var(--secondary)] text-[var(--secondary)]' 
               : 'border-transparent text-white/40'
@@ -179,23 +199,23 @@ export default function ImportView({
         <button 
           type="button"
           onClick={() => setMobileSubTab('previsu')}
-          className={`flex-1 py-3 text-center text-[10px] font-black uppercase tracking-wider transition-all border-b-2 relative cursor-pointer ${
+          className={`flex-auto flex items-center justify-center gap-1.5 py-3 text-center text-[10px] font-black uppercase tracking-wider transition-all border-b-2 relative cursor-pointer ${
             mobileSubTab === 'previsu' 
               ? 'border-[var(--secondary)] text-[var(--secondary)]' 
               : 'border-transparent text-white/40'
           }`}
         >
-          Prévisualiser
-          {transactionsCalculees?.length > 0 && (
-            <span className="ml-1.5 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[8px] font-bold animate-pulse">
-              {transactionsCalculees.length}
+          <span className="truncate">Aperçu</span>
+          {nbNouvelles > 0 && (
+            <span title="Opérations à importer" className="shrink-0 min-w-5 px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-white text-[11px] leading-none font-bold tabular-nums">
+              {nbNouvelles}
             </span>
           )}
         </button>
         <button 
           type="button"
           onClick={() => setMobileSubTab('intel')}
-          className={`flex-1 py-3 text-center text-[10px] font-black uppercase tracking-wider transition-all border-b-2 cursor-pointer ${
+          className={`flex-auto py-3 text-center text-[10px] font-black uppercase tracking-wider transition-all border-b-2 cursor-pointer ${
             mobileSubTab === 'intel' 
               ? 'border-[var(--secondary)] text-[var(--secondary)]' 
               : 'border-transparent text-white/40'
@@ -216,7 +236,7 @@ export default function ImportView({
         }`}>
           
           {/* Header Section Desktop */}
-          <div className="flex items-center gap-3 px-2 shrink-0">
+          <div className={`items-center gap-3 px-2 shrink-0 ${mobileSubTab === 'previsu' && transactionsCalculees.length > 0 ? 'hidden lg:flex' : 'flex'}`}>
             <div className="p-2 bg-[var(--primary)]/10 rounded-lg">
               <Upload size={16} className="text-[var(--secondary)]" />
             </div>
@@ -568,9 +588,19 @@ export default function ImportView({
             <div className={`flex flex-col gap-4 animate-in slide-in-from-top-2 duration-500 min-h-0 relative ${
               mobileSubTab === 'sources' ? 'hidden lg:flex' : 'flex'
             }`}>
-              <div className="absolute -inset-4 bg-[var(--primary)]/20 blur-[80px] rounded-full pointer-events-none z-0" />
+              <div className="hidden md:block absolute -inset-4 bg-[var(--primary)]/20 blur-[80px] rounded-full pointer-events-none z-0" />
 
-              <div className="flex flex-wrap items-center justify-between gap-4 px-2 relative z-10">
+              <ApercuImportMobile
+                transactions={transactionsCalculees}
+                compte={targetCompte}
+                totaux={totaux}
+                categories={categoriesPourIntelligence}
+                onAjouterMotCle={handleAddKeyword}
+                onAnnuler={annulerImport}
+                onImporter={confirmBatchImport}
+              />
+
+              <div className="hidden md:flex flex-wrap items-center justify-between gap-4 px-2 relative z-10">
                 <div className="flex items-center gap-2">
                   <div className="bg-[var(--primary)]/10 border border-[var(--primary)]/20 px-3 py-2 rounded-xl flex items-center gap-2 backdrop-blur-[var(--glass-blur)]">
                     <Wallet size={10} className="text-[var(--secondary)]" />
@@ -582,23 +612,7 @@ export default function ImportView({
 
                   <div className="w-[1px] h-6 bg-[var(--glass-bg)] mx-1" />
 
-                  {[
-                    { 
-                      label: "Revenus", 
-                      val: transactionsCalculees.filter(t => t.montant > 0 && !isInternalTransfer(t.categorie)).reduce((acc, t) => acc + t.montant, 0), 
-                      color: "text-emerald-400" 
-                    },
-                    { 
-                      label: "Dépenses", 
-                      val: transactionsCalculees.filter(t => t.montant < 0 && !isInternalTransfer(t.categorie)).reduce((acc, t) => acc + t.montant, 0), 
-                      color: "text-rose-400" 
-                    },
-                    { 
-                      label: "Transferts", 
-                      val: transactionsCalculees.filter(t => isInternalTransfer(t.categorie)).reduce((acc, t) => acc + Math.abs(t.montant), 0), 
-                      color: "text-violet-400" 
-                    }
-                  ].map((stat, idx) => (
+                  {totaux.map((stat, idx) => (
                     <div key={idx} className="bg-[var(--glass-bg)] border border-white/5 px-3 py-2 rounded-xl flex items-center gap-2 backdrop-blur-[var(--glass-blur)]">
                       <span className="text-[7px] font-black uppercase text-[var(--text-main)]/20 tracking-tighter">{stat.label}</span>
                       <span className={`text-[10px] font-black ${stat.color}`}>
@@ -610,7 +624,7 @@ export default function ImportView({
 
                 <div className="flex items-center gap-3">
                   <button 
-                    onClick={() => { setTempTransactions([]); setFileName(""); }} 
+                    onClick={annulerImport} 
                     className="px-4 py-2.5 text-[9px] font-black text-[var(--text-main)]/20 hover:text-rose-500 transition-all uppercase tracking-widest cursor-pointer"
                   >
                     Annuler
@@ -631,7 +645,7 @@ export default function ImportView({
                 </div>
               </div>
 
-              <div className="relative z-10 bg-[var(--surface)]/60 backdrop-blur-[var(--glass-blur)] border border-white/10 rounded-[calc(var(--radius)*1.333)] overflow-hidden shadow-2xl">
+              <div className="hidden md:block relative z-10 bg-[var(--surface)]/60 backdrop-blur-[var(--glass-blur)] border border-white/10 rounded-[calc(var(--radius)*1.333)] overflow-hidden shadow-2xl">
                 <div className="max-h-[420px] min-[2000px]:max-h-[750px] overflow-y-auto custom-scrollbar">
                   <table className="w-full text-left border-collapse">
                     <thead className="sticky top-0 bg-[var(--surface)] z-10 shadow-md">
