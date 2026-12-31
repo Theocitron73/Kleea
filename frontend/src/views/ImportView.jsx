@@ -205,7 +205,7 @@ export default function ImportView({
               : 'border-transparent text-white/40'
           }`}
         >
-          <span className="truncate">Prévisualiser</span>
+          <span className="truncate">Aperçu</span>
           {nbNouvelles > 0 && (
             <span title="Opérations à importer" className="shrink-0 min-w-5 px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-white text-[11px] leading-none font-bold tabular-nums">
               {nbNouvelles}
